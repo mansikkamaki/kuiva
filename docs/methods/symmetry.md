@@ -2,10 +2,9 @@
 
 Symmetry in Kuiva is **opt-in, abelian, and honest about its limits**: an abelian
 double-group label vocabulary that the front end assigns to orbitals, the CI blocks its
-determinants by, the orbital optimizer masks rotations by, and the tensor network conserves
-— plus a second, non-abelian layer that **classifies** converged states and never adapts
-anything. Labels alone change nothing; what they enable (per-irrep state selection, the
-symmetry-preserving rotation mask, a conserved network sector) is asked for separately.
+determinants by and the orbital optimizer masks rotations by — plus a second, non-abelian
+layer that **classifies** converged states and never adapts anything. Labels alone change nothing; what they enable (per-irrep state selection, the
+symmetry-preserving rotation mask) is asked for separately.
 Options: [`ScalarSCF`](../reference/stages/ScalarSCF.md) and
 [`CASSCF`](../reference/stages/CASSCF.md#per-irrep-selection).
 
@@ -109,9 +108,7 @@ no double-group coupling coefficients, nothing that could grow into adaptation.
   a few wavenumbers apart are a different problem, and the boundary diagnostics remain the
   only evidence there. Every failure to classify degrades to a warning, never an error.
 
-The tensor-network solver takes the same labels one step further, as a **conserved quantum
-number** on the block-sparse tensors — a labelled sweep cannot leave its sector
-([dmrg](dmrg.md#conventions-that-bind-everything)). An AVAS-rotated space carries no labels
-at all ([active-spaces](active-spaces.md#avas-the-covalent-case)), and a lower-symmetry
-embedding field restricts them and switches classification off
+An AVAS-rotated space carries no labels at all
+([active-spaces](active-spaces.md#avas-the-covalent-case)), and a lower-symmetry embedding
+field restricts them and switches classification off
 ([Molecule](../reference/stages/Molecule.md#environmentpoint_charges-)).

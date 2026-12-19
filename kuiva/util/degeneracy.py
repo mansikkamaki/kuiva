@@ -165,5 +165,49 @@ def cut_at_group_boundary(values_desc: np.ndarray, threshold: float, *,
     return start, straddle
 
 
-__all__ = ["DEFAULT_GROUP_RTOL", "GroupStraddle", "cut_at_group_boundary", "group_bounds",
-           "relative_gap"]
+def degenerate_groups(values: np.ndarray, rtol: float = DEFAULT_GROUP_RTOL):
+    """The degenerate groups of an **unsorted** spectrum, as index arrays into ``values``.
+
+    Grouping is the module's one rule — consecutive relative gap at most ``rtol`` after
+    sorting — so a group found here is the group :func:`group_bounds` would find. Singletons
+    are included; callers filter on size.
+    """
+    v = np.asarray(values, dtype=float).ravel()
+    if v.size == 0:
+        return []
+    order = np.argsort(-v, kind="stable")
+    groups, current = [], [int(order[0])]
+    for prev, nxt in zip(order[:-1], order[1:]):
+        if relative_gap(v[prev], v[nxt]) <= rtol:
+            current.append(int(nxt))
+        else:
+            groups.append(np.asarray(sorted(current), dtype=int))
+            current = [int(nxt)]
+    groups.append(np.asarray(sorted(current), dtype=int))
+    return groups
+
+
+def split_groups(values: np.ndarray, partition: np.ndarray,
+                 rtol: float = DEFAULT_GROUP_RTOL):
+    """Degenerate groups of ``values`` whose members ``partition`` assigns to different parts.
+
+    ``partition`` gives every value a part label (for an orbital selection: inactive, active,
+    virtual). A group is *split* when its members carry more than one label: the selection
+    then holds an arbitrary rotation of the group — whatever the eigensolver returned, which
+    is fixed by roundoff and changes with the thread count — rather than a subspace defined by
+    the operator. Returns ``[(indices, labels), ...]`` for every split group, empty when the
+    selection keeps every group whole.
+    """
+    part = np.asarray(partition).ravel()
+    v = np.asarray(values, dtype=float).ravel()
+    if part.shape != v.shape:
+        raise ValueError("partition has {} labels for {} values".format(part.size, v.size))
+    out = []
+    for g in degenerate_groups(v, rtol):
+        if g.size > 1 and np.unique(part[g]).size > 1:
+            out.append((g, part[g]))
+    return out
+
+
+__all__ = ["DEFAULT_GROUP_RTOL", "GroupStraddle", "cut_at_group_boundary", "degenerate_groups",
+           "group_bounds", "relative_gap", "split_groups"]

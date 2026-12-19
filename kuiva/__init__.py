@@ -1,33 +1,28 @@
 """Kuiva — relativistic multireference quantum chemistry.
 
 Two-component (X2C) relativity with spin–orbit coupling introduced at the CASSCF/CI
-level; conventional complex CI or in-house DMRG; SC-NEVPT2 for dynamic correlation.
+level; conventional complex CI; SC-NEVPT2 for dynamic correlation.
 
 A calculation is a short script of stage objects, re-exported here and documented in
 ``kuiva.interface.stages``::
 
-    ScalarSCF -> Reference -> (AutoCAS) -> (CheapCI) -> CASSCF -> (NEVPT2) -> PropertyDump
-                                                                           \\-> PseudospinExport
-
-``AutoCAS`` chooses the active space from stated targets — the valence shells of the open
-d/f centres by default — and proposes how many states to average over; the stages after it
-take it wherever they take a ``CheapCI``.
+    ScalarSCF -> Reference -> (CheapCI) -> CASSCF -> (NEVPT2) -> PropertyDump
 
 ``CASCI`` is the fixed-orbital sibling of ``CASSCF`` — a spectrum, a symmetry mode or an
 active space varied at one converged orbital set — and feeds the same stages after it.
 
 Each constructor takes the finished stage before it, ``.run()`` is the only expensive call,
 and results are plain attributes. The function API underneath (``kuiva.interface.api`` and
-the module drivers) is public and unchanged; ``README.md`` is the manual.
+the module drivers) is public and unchanged; the manual is ``docs/``.
 """
 
-#: The project version, ``MAJOR.MINOR.PATCH`` (MAJOR.MINOR.PATCH; every commit bumps it in the same change).
+#: The project version, ``MAJOR.MINOR.PATCH``; every commit bumps it in the same change.
 #:
 #: ⚠ **This assignment is the single source of truth.** ``pyproject.toml`` reads it through
 #: ``[tool.setuptools.dynamic]``, the run banner prints it, every stored product records it,
 #: and the documents quoting it are held in step by test. Keep it a plain literal: setuptools parses this file
 #: statically and a computed version would not be readable without importing the package.
-__version__ = "0.55.0"
+__version__ = "0.59.1"
 
 #: The class API (kuiva/interface/stages.py) and the Molecule container, re-exported at the
 #: top level so a user script reads ``kuiva.CASSCF(...)``. Resolved lazily (PEP 562): the
@@ -36,7 +31,7 @@ __version__ = "0.55.0"
 #:
 #: ⚠ **This namespace is deliberately thin, and the second group is here on one argument:**
 #: every name in it is the *read* counterpart of something the first group writes. A run that
-#: produces a property dump, a pseudospin export or a checkpoint should not need a module path
+#: produces a property dump or a checkpoint should not need a module path
 #: to read one back — and reading one back is not an exotic operation, it is how two
 #: calculations are compared at all, since the phases in those files are arbitrary and only
 #: :meth:`~kuiva.props.dump.PropertyMatrices.analyse` compares them soundly. Anything that is
@@ -60,18 +55,14 @@ _TOP_LEVEL = {
     "EnergyWindow": "kuiva.util.window",
     "ScalarSCF": "kuiva.interface.stages",
     "Reference": "kuiva.interface.stages",
-    "AutoCAS": "kuiva.interface.stages",
     "CheapCI": "kuiva.interface.stages",
     "CASSCF": "kuiva.interface.stages",
     "CASCI": "kuiva.interface.stages",
     "NEVPT2": "kuiva.interface.stages",
     "PropertyDump": "kuiva.interface.stages",
-    "PseudospinExport": "kuiva.interface.stages",
     # -- reading back what a run wrote ------------------------------------------------------
     "PropertyMatrices": "kuiva.props.dump",
-    "PseudospinModel": "kuiva.props.pseudospin",
     "read_dump": "kuiva.props.dump",
-    "read_pseudospin": "kuiva.props.pseudospin",
     "read_checkpoint": "kuiva.io.checkpoint",
     "read_nevpt2_checkpoint": "kuiva.pt.checkpoint",
 }

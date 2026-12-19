@@ -109,7 +109,7 @@ def test_kernel_region_gives_the_kernels_the_budget():
 
 
 def test_regions_nest_and_restore_in_order():
-    """The real shape: an orbital optimizer's BLAS region containing a DMRG solver's
+    """The real shape: an orbital optimizer's BLAS region containing a CI solver's
     kernel region containing a determinant scan's."""
     threads.set_budget(3)
     with threads.blas_region():

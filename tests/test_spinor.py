@@ -290,8 +290,8 @@ def test_pauli_decompose_is_exact_for_an_arbitrary_operator():
     """``H = A (x) 1 + sum_c B_c (x) sigma_c`` round-trips for a **general** complex ``H``.
 
     ⚠ This is the property that distinguishes it from :func:`decompose_two_component`, which
-    *projects* onto the time-reversal-even form and is therefore lossy by design. A hyperfine
-    or moment operator is time **odd**, so the projecting decomposition returns essentially
+    *projects* onto the time-reversal-even form and is therefore lossy by design. A moment operator
+    is time **odd**, so the projecting decomposition returns essentially
     zero on it — which would read as a vanishing spin mechanism rather than as the wrong tool.
     """
     from kuiva.spinor.expand import (decompose_two_component, pauli_decompose, sigma_dot)

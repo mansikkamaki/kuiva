@@ -11,7 +11,9 @@ assigned once, never reused and never reordered, so an inline citation `[N]` any
 this documentation stays valid forever. New entries take the next free number and are placed
 in whichever topical section fits — numbers inside a section are therefore not guaranteed to
 be contiguous. A dash after the DOI gives the role the work plays in Kuiva, including the
-occasional negative result or recorded departure.
+occasional negative result or recorded departure. A number absent from the list identifies a
+work cited only by a component that this release of Kuiva does not include; it stays
+reserved, so the numbering never shifts.
 
 Citations for software used only to generate the validation reference data live with that
 data, under `tests/`, not here.
@@ -28,12 +30,9 @@ data, under `tests/`, not here.
 [Determinant CI, selected CI, and orbital optimization](#determinant-ci-selected-ci-and-orbital-optimization) ·
 [Orbital entanglement](#orbital-entanglement) ·
 [Fragment localization](#fragment-localization) ·
-[DMRG and tree tensor networks](#dmrg-and-tree-tensor-networks) ·
 [SC-NEVPT2](#sc-nevpt2) ·
-[Quantum-computing CI solvers](#quantum-computing-ci-solvers) ·
 [Population analysis and orbital files](#population-analysis-and-orbital-files) ·
-[Multiplets, magnetic moments, and pseudospin](#multiplets-magnetic-moments-and-pseudospin) ·
-[Hyperfine coupling and nuclear data](#hyperfine-coupling-and-nuclear-data) ·
+[Multiplets and magnetic moments](#multiplets-and-magnetic-moments) ·
 [The CI sigma vector and determinant addressing](#the-ci-sigma-vector-and-determinant-addressing) ·
 [Atomic Slater–Condon parameters](#atomic-slater-condon-parameters) ·
 [Numerical methods](#numerical-methods)
@@ -282,17 +281,16 @@ data, under `tests/`, not here.
 
 <a id="r109"></a>**[109]** J. Rissler, R. M. Noack, S. R. White, *Chem. Phys.* **323**, 519 (2006). DOI: [10.1016/j.chemphys.2005.10.018](https://doi.org/10.1016/j.chemphys.2005.10.018) — orbital entanglement entropies and mutual information.
 
-<a id="r110"></a>**[110]** Ö. Legeza, J. Sólyom, *Phys. Rev. B* **68**, 195116 (2003). DOI: [10.1103/PhysRevB.68.195116](https://doi.org/10.1103/PhysRevB.68.195116) — single-orbital entropies in DMRG.
+<a id="r110"></a>**[110]** Ö. Legeza, J. Sólyom, *Phys. Rev. B* **68**, 195116 (2003). DOI: [10.1103/PhysRevB.68.195116](https://doi.org/10.1103/PhysRevB.68.195116) — single-orbital entropies.
 
 <a id="r111"></a>**[111]** G. Barcza, Ö. Legeza, K. H. Marti, M. Reiher, *Phys. Rev. A* **83**, 012508 (2011). DOI: [10.1103/PhysRevA.83.012508](https://doi.org/10.1103/PhysRevA.83.012508) — entanglement-based orbital ordering.
 
-<a id="r112"></a>**[112]** M. Fiedler, *Czechoslovak Math. J.* **23**, 298 (1973) — the Fiedler vector, used for path-network orbital ordering.
+<a id="r112"></a>**[112]** M. Fiedler, *Czechoslovak Math. J.* **23**, 298 (1973) — the Fiedler vector, used for the linear orbital ordering of the mutual-information graph.
 
 <a id="r113"></a>**[113]** C. J. Stein, M. Reiher, *J. Chem. Theory Comput.* **12**, 1760 (2016). DOI: [10.1021/acs.jctc.6b00156](https://doi.org/10.1021/acs.jctc.6b00156) — entanglement-driven automated active-space selection.
 
 <a id="r114"></a>**[114]** K. Boguslawski, P. Tecmer, *Int. J. Quantum Chem.* **115**, 1289 (2015). DOI: [10.1002/qua.24832](https://doi.org/10.1002/qua.24832) — review of entanglement measures and conventions.
 
-<a id="r198"></a>**[198]** C. J. Stein, M. Reiher, *Chimia* **71**, 170 (2017). DOI: [10.2533/chimia.2017.170](https://doi.org/10.2533/chimia.2017.170) — the automated-selection protocol and its threshold conventions. ⚠ Kuiva uses the relative single-orbital-entropy criterion to **prune** the candidates of one feature class and never to decide whether the class stays: an entanglement measure is blind to a correlating shell and ranks a low-dimensional bridge below every metal orbital in absolute terms, so what decides a class here is the probe's own state spectrum.
 
 ## Fragment localization
 
@@ -300,59 +298,6 @@ data, under `tests/`, not here.
 
 <a id="r116"></a>**[116]** J. Pipek, P. G. Mezey, *J. Chem. Phys.* **90**, 4916 (1989). DOI: [10.1063/1.456588](https://doi.org/10.1063/1.456588) — Pipek–Mezey localization; the classical alternative, **not** the method used (a recorded departure: the fragment projection is exact, non-iterative and complex-safe on spinors unchanged).
 
-## DMRG and tree tensor networks
-
-<a id="r117"></a>**[117]** S. R. White, *Phys. Rev. Lett.* **69**, 2863 (1992). DOI: [10.1103/PhysRevLett.69.2863](https://doi.org/10.1103/PhysRevLett.69.2863) — the density-matrix renormalization group; two-site DMRG.
-
-<a id="r118"></a>**[118]** U. Schollwöck, *Ann. Phys.* **326**, 96 (2011). DOI: [10.1016/j.aop.2010.09.012](https://doi.org/10.1016/j.aop.2010.09.012) — canonical forms, sweeps, and truncation in the MPS language.
-
-<a id="r119"></a>**[119]** T. Xiang, *Phys. Rev. B* **53**, R10445 (1996). DOI: [10.1103/PhysRevB.53.R10445](https://doi.org/10.1103/PhysRevB.53.R10445) — complementary-operator technique for long-range Hamiltonians.
-
-<a id="r120"></a>**[120]** S. R. White, R. L. Martin, *J. Chem. Phys.* **110**, 4127 (1999). DOI: [10.1063/1.478522](https://doi.org/10.1063/1.478522) — ab initio DMRG with complementary operators.
-
-<a id="r121"></a>**[121]** C. Hubig, I. P. McCulloch, U. Schollwöck, *Phys. Rev. B* **95**, 035129 (2017). DOI: [10.1103/PhysRevB.95.035129](https://doi.org/10.1103/PhysRevB.95.035129) — generic MPO/TTNO compilation; also the sparse (list-of-transitions) operator storage the compiled TTNO is kept in.
-
-<a id="r122"></a>**[122]** G. K.-L. Chan, A. Keselman, N. Nakatani, Z. Li, S. R. White, *J. Chem. Phys.* **145**, 014102 (2016). DOI: [10.1063/1.4955108](https://doi.org/10.1063/1.4955108) — matrix product operators and states in quantum chemistry.
-
-<a id="r123"></a>**[123]** Y.-Y. Shi, L.-M. Duan, G. Vidal, *Phys. Rev. A* **74**, 022320 (2006). DOI: [10.1103/PhysRevA.74.022320](https://doi.org/10.1103/PhysRevA.74.022320) — tree tensor network states.
-
-<a id="r124"></a>**[124]** V. Murg, F. Verstraete, Ö. Legeza, R. M. Noack, *Phys. Rev. B* **82**, 205105 (2010). DOI: [10.1103/PhysRevB.82.205105](https://doi.org/10.1103/PhysRevB.82.205105) — TTNS for quantum chemistry.
-
-<a id="r125"></a>**[125]** N. Nakatani, G. K.-L. Chan, *J. Chem. Phys.* **138**, 134113 (2013). DOI: [10.1063/1.4798639](https://doi.org/10.1063/1.4798639) — ab initio TTNS algorithms.
-
-<a id="r126"></a>**[126]** K. Gunst, F. Verstraete, S. Wouters, Ö. Legeza, D. Van Neck, *J. Chem. Theory Comput.* **14**, 2026 (2018). DOI: [10.1021/acs.jctc.8b00098](https://doi.org/10.1021/acs.jctc.8b00098) — T3NS; tree-network quantum chemistry.
-
-<a id="r127"></a>**[127]** J. J. Dorando, J. Hachmann, G. K.-L. Chan, *J. Chem. Phys.* **127**, 084109 (2007). DOI: [10.1063/1.2768360](https://doi.org/10.1063/1.2768360) — state-averaged DMRG in a shared renormalized basis.
-
-<a id="r128"></a>**[128]** Ö. Legeza, J. Röder, B. A. Hess, *Phys. Rev. B* **67**, 125114 (2003). DOI: [10.1103/PhysRevB.67.125114](https://doi.org/10.1103/PhysRevB.67.125114) — dynamic block-state selection.
-
-<a id="r129"></a>**[129]** S. R. White, *Phys. Rev. B* **72**, 180403 (2005). DOI: [10.1103/PhysRevB.72.180403](https://doi.org/10.1103/PhysRevB.72.180403) — density-matrix perturbation (noise); implemented as the deterministic subspace expansion.
-
-<a id="r130"></a>**[130]** C. Hubig, I. P. McCulloch, U. Schollwöck, F. A. Wolf, *Phys. Rev. B* **91**, 155115 (2015). DOI: [10.1103/PhysRevB.91.155115](https://doi.org/10.1103/PhysRevB.91.155115) — strictly single-site DMRG with subspace expansion.
-
-<a id="r131"></a>**[131]** G. K.-L. Chan, M. Head-Gordon, *J. Chem. Phys.* **116**, 4462 (2002). DOI: [10.1063/1.1449459](https://doi.org/10.1063/1.1449459) — energy extrapolation in the discarded weight.
-
-<a id="r132"></a>**[132]** R. Olivares-Amaya, W. Hu, N. Nakatani, S. Sharma, J. Yang, G. K.-L. Chan, *J. Chem. Phys.* **142**, 034102 (2015). DOI: [10.1063/1.4905329](https://doi.org/10.1063/1.4905329) — DMRG in practice; extrapolation protocol.
-
-<a id="r133"></a>**[133]** T. Hikihara, H. Ueda, K. Okunishi, K. Harada, T. Nishino, *Phys. Rev. Research* **5**, 013031 (2023). DOI: [10.1103/PhysRevResearch.5.013031](https://doi.org/10.1103/PhysRevResearch.5.013031) — automatic structural optimization of tree tensor networks (the adaptive-topology moves).
-
-<a id="r134"></a>**[134]** S. Singh, R. N. C. Pfeifer, G. Vidal, *Phys. Rev. B* **83**, 115125 (2011). DOI: [10.1103/PhysRevB.83.115125](https://doi.org/10.1103/PhysRevB.83.115125) — symmetry-blocked tensors.
-
-<a id="r135"></a>**[135]** S. Knecht, Ö. Legeza, M. Reiher, *J. Chem. Phys.* **140**, 041101 (2014). DOI: [10.1063/1.4862495](https://doi.org/10.1063/1.4862495) — relativistic (general-spinor) DMRG.
-
-<a id="r136"></a>**[136]** H. Zhai *et al.*, *J. Chem. Phys.* **159**, 234801 (2023). DOI: [10.1063/5.0180424](https://doi.org/10.1063/5.0180424) — block2; modern DMRG implementation practice, including the relativistic path.
-
-<a id="r137"></a>**[137]** P. Jordan, E. Wigner, *Z. Phys.* **47**, 631 (1928). DOI: [10.1007/BF01331938](https://doi.org/10.1007/BF01331938) — the Jordan–Wigner transformation: fermionic modes to spins/qubits; fixes the network's mode-ordering convention and the qubit mapping alike.
-
-<a id="r138"></a>**[138]** Y. Kurashige, T. Yanai, *J. Chem. Phys.* **135**, 094104 (2011). DOI: [10.1063/1.3629454](https://doi.org/10.1063/1.3629454) — higher-order RDMs from matrix-product states for multireference perturbation theory.
-
-<a id="r139"></a>**[139]** S. Guo, M. A. Watson, W. Hu, Q. Sun, G. K.-L. Chan, *J. Chem. Theory Comput.* **12**, 1583 (2016). DOI: [10.1021/acs.jctc.5b01225](https://doi.org/10.1021/acs.jctc.5b01225) — NEVPT2 on a DMRG reference; the precedent for the network contraction provider (Kuiva serves the same primitives through applied-string Gram contractions instead of stored higher densities).
-
-<a id="r140"></a>**[140]** C. Bloch, *Nucl. Phys.* **6**, 329 (1958). DOI: [10.1016/0029-5582(58)90116-0](https://doi.org/10.1016/0029-5582(58)90116-0) — effective Hamiltonians on a model space.
-
-<a id="r141"></a>**[141]** J. des Cloizeaux, *Nucl. Phys.* **20**, 321 (1960). DOI: [10.1016/0029-5582(60)90177-2](https://doi.org/10.1016/0029-5582(60)90177-2) — the Hermitian (canonical) effective Hamiltonian.
-
-<a id="r142"></a>**[142]** C. J. Morningstar, M. Weinstein, *Phys. Rev. D* **54**, 4131 (1996). DOI: [10.1103/PhysRevD.54.4131](https://doi.org/10.1103/PhysRevD.54.4131) — CORE; the Rayleigh–Ritz block compression used for the local-multiplet model space is its zeroth step.
 
 ## SC-NEVPT2
 
@@ -378,47 +323,6 @@ data, under `tests/`, not here.
 
 <a id="r153"></a>**[153]** R. Majumder, A. Yu. Sokolov, *J. Phys. Chem. A* **127**, 546 (2023). DOI: [10.1021/acs.jpca.2c07952](https://doi.org/10.1021/acs.jpca.2c07952) — spin–orbit QD-NEVPT2, the closest prior art to a two-component NEVPT2.
 
-## Quantum-computing CI solvers
-
-<a id="r154"></a>**[154]** J. T. Seeley, M. J. Richard, P. J. Love, *J. Chem. Phys.* **137**, 224109 (2012). DOI: [10.1063/1.4768229](https://doi.org/10.1063/1.4768229) — the Jordan–Wigner electronic-structure mapping and its symplectic (X-mask, Z-mask) bookkeeping.
-
-<a id="r155"></a>**[155]** S. B. Bravyi, A. Y. Kitaev, *Ann. Phys.* **298**, 210 (2002). DOI: [10.1006/aphy.2002.6254](https://doi.org/10.1006/aphy.2002.6254) — the Bravyi–Kitaev encoding; the alternative the mapping registry stays open to.
-
-<a id="r156"></a>**[156]** J. Robledo-Moreno *et al.*, "Chemistry beyond the scale of exact diagonalization on a quantum-centric supercomputer", *Sci. Adv.* **11**, eadu9991 (2025). DOI: [10.1126/sciadv.adu9991](https://doi.org/10.1126/sciadv.adu9991) — sample-based quantum diagonalization (SQD), the primary algorithm implemented.
-
-<a id="r157"></a>**[157]** Q. Wang *et al.*, "Localized sample-based quantum diagonalization for strongly correlated chemistry", *Proc. Natl. Acad. Sci. USA* **123**, e2603914123 (2026). DOI: [10.1073/pnas.2603914123](https://doi.org/10.1073/pnas.2603914123) — localized SQD.
-
-<a id="r158"></a>**[158]** J. Yu *et al.*, "Quantum-centric algorithm for sample-based Krylov diagonalization" (v1 title: "Sample-based Krylov quantum diagonalization"), arXiv:[2501.09702](https://arxiv.org/abs/2501.09702) (2025) — the Krylov variant, sampling Trotterized time-evolved states.
-
-<a id="r159"></a>**[159]** M. Motta *et al.*, *Electron. Struct.* **6**, 013001 (2024). DOI: [10.1088/2516-1075/ad3592](https://doi.org/10.1088/2516-1075/ad3592) — the quantum-subspace method family.
-
-<a id="r160"></a>**[160]** J. Romero, R. Babbush, J. R. McClean, C. Hempel, P. J. Love, A. Aspuru-Guzik, *Quantum Sci. Technol.* **4**, 014008 (2018). DOI: [10.1088/2058-9565/aad3e4](https://doi.org/10.1088/2058-9565/aad3e4) — unitary coupled cluster for VQE; generalized here to complex spinor excitation generators.
-
-<a id="r161"></a>**[161]** F. A. Evangelista, G. K.-L. Chan, G. E. Scuseria, *J. Chem. Phys.* **151**, 244112 (2019). DOI: [10.1063/1.5133059](https://doi.org/10.1063/1.5133059) — exact parametrizations of fermionic wavefunctions via unitary CC.
-
-<a id="r162"></a>**[162]** A. Kandala *et al.*, *Nature* **549**, 242 (2017). DOI: [10.1038/nature23879](https://doi.org/10.1038/nature23879) — the hardware-efficient ansatz family, used as the structure-free control.
-
-<a id="r163"></a>**[163]** I. D. Kivlichan, J. McClean, N. Wiebe, C. Gidney, A. Aspuru-Guzik, G. K.-L. Chan, R. Babbush, *Phys. Rev. Lett.* **120**, 110501 (2018). DOI: [10.1103/PhysRevLett.120.110501](https://doi.org/10.1103/PhysRevLett.120.110501) — fermionic circuit compilation: Givens networks realizing an orbital rotation exactly.
-
-<a id="r164"></a>**[164]** M. Reck, A. Zeilinger, H. J. Bernstein, P. Bertani, *Phys. Rev. Lett.* **73**, 58 (1994). DOI: [10.1103/PhysRevLett.73.58](https://doi.org/10.1103/PhysRevLett.73.58) — the triangular decomposition of a unitary into two-mode rotations.
-
-<a id="r165"></a>**[165]** H. F. Trotter, *Proc. Am. Math. Soc.* **10**, 545 (1959) — product formulas.
-
-<a id="r166"></a>**[166]** M. Suzuki, *Commun. Math. Phys.* **51**, 183 (1976). DOI: [10.1007/BF01609348](https://doi.org/10.1007/BF01609348) — higher-order product formulas.
-
-<a id="r167"></a>**[167]** A. Peruzzo *et al.*, *Nat. Commun.* **5**, 4213 (2014). DOI: [10.1038/ncomms5213](https://doi.org/10.1038/ncomms5213) — the variational quantum eigensolver.
-
-<a id="r168"></a>**[168]** J. R. McClean, J. Romero, R. Babbush, A. Aspuru-Guzik, *New J. Phys.* **18**, 023023 (2016). DOI: [10.1088/1367-2630/18/2/023023](https://doi.org/10.1088/1367-2630/18/2/023023) — the theory of variational hybrid quantum-classical algorithms.
-
-<a id="r169"></a>**[169]** K. Mitarai, M. Negoro, M. Kitagawa, K. Fujii, *Phys. Rev. A* **98**, 032309 (2018). DOI: [10.1103/PhysRevA.98.032309](https://doi.org/10.1103/PhysRevA.98.032309) — the parameter-shift rule.
-
-<a id="r170"></a>**[170]** M. Schuld, V. Bergholm, C. Gogolin, J. Izaac, N. Killoran, *Phys. Rev. A* **99**, 032331 (2019). DOI: [10.1103/PhysRevA.99.032331](https://doi.org/10.1103/PhysRevA.99.032331) — analytic gradients on quantum hardware.
-
-<a id="r171"></a>**[171]** M. J. D. Powell, in *Advances in Optimization and Numerical Analysis*, Springer (1994). DOI: [10.1007/978-94-015-8330-5_4](https://doi.org/10.1007/978-94-015-8330-5_4) — COBYLA, the derivative-free optimizer alternative.
-
-<a id="r172"></a>**[172]** S. Bravyi, J. M. Gambetta, A. Mezzacapo, K. Temme, arXiv:[1701.08213](https://arxiv.org/abs/1701.08213) (2017) — qubit tapering from Z₂ Pauli symmetries. Cited for the **negative** result that it does not apply to time reversal, which is antiunitary and has no Pauli generator.
-
-<a id="r173"></a>**[173]** A. Javadi-Abhari *et al.*, "Quantum computing with Qiskit", arXiv:[2405.08810](https://arxiv.org/abs/2405.08810) (2024) — Qiskit and Qiskit Aer: the first backend adapter and the local simulator; testing-only, never a runtime dependency.
 
 ## Population analysis and orbital files
 
@@ -432,17 +336,12 @@ data, under `tests/`, not here.
 
 <a id="r178"></a>**[178]** H. B. Schlegel, M. J. Frisch, *Int. J. Quantum Chem.* **54**, 83 (1995). DOI: [10.1002/qua.560540202](https://doi.org/10.1002/qua.560540202) — real solid-harmonic Gaussian conventions.
 
-## Automatic active-space selection
 
-<a id="r199"></a>**[199]** F. Hund, *Z. Phys.* **33**, 345 (1925). DOI: [10.1007/BF01328319](https://doi.org/10.1007/BF01328319) — Hund's rules: maximum `S`, then maximum `L`, and `J = |L - S|` below half filling / `L + S` above it. The ground-manifold dimension an automatically proposed state count may not fall below is read from them.
+## Multiplets and magnetic moments
 
-<a id="r200"></a>**[200]** B. Cordero, V. Gómez, A. E. Platero-Prats, M. Revés, J. Echeverría, E. Cremades, F. Barragán, S. Alvarez, *Dalton Trans.* 2832 (2008). DOI: [10.1039/b801115j](https://doi.org/10.1039/b801115j) — covalent radii, used for one purpose only: deciding which atoms *touch* both metal centres when the bridging atoms of a superexchange target are not named. The table stops at Cm and an element beyond it is refused rather than given a guessed radius.
+<a id="r179"></a>**[179]** L. F. Chibotaru, L. Ungur, *J. Chem. Phys.* **137**, 064112 (2012). DOI: [10.1063/1.4739763](https://doi.org/10.1063/1.4739763) — the g·gᵀ construction behind the phase-invariant moment reductions.
 
-## Multiplets, magnetic moments, and pseudospin
-
-<a id="r179"></a>**[179]** L. F. Chibotaru, L. Ungur, *J. Chem. Phys.* **137**, 064112 (2012). DOI: [10.1063/1.4739763](https://doi.org/10.1063/1.4739763) — ab initio pseudospin Hamiltonians; the g·gᵀ construction behind the phase-invariant moment reductions.
-
-<a id="r180"></a>**[180]** A. Abragam, B. Bleaney, *Electron Paramagnetic Resonance of Transition Ions*, Clarendon Press, Oxford (1970) — pseudospin and g-tensor conventions for Kramers doublets; the non-Kramers doublet (ch. 3.11, 18.3).
+<a id="r180"></a>**[180]** A. Abragam, B. Bleaney, *Electron Paramagnetic Resonance of Transition Ions*, Clarendon Press, Oxford (1970) — g-tensor conventions for Kramers doublets; the non-Kramers doublet (ch. 3.11, 18.3).
 
 <a id="r181"></a>**[181]** R. D. Cowan, *The Theory of Atomic Structure and Spectra*, University of California Press (1981) — Landé g factors, free-ion multiplets and Russell–Saunders counting (ch. 4, 11); configuration-average energies and Slater–Condon parameter conventions (ch. 6, 10, 14).
 
@@ -450,33 +349,8 @@ data, under `tests/`, not here.
 
 <a id="r183"></a>**[183]** J. Olsen, B. O. Roos, P. Jørgensen, H. J. Aa. Jensen, *J. Chem. Phys.* **89**, 2185 (1988). DOI: [10.1063/1.455063](https://doi.org/10.1063/1.455063) — determinant-based CI with RAS spaces; the one-particle transition-density route to moment matrices, and the string-driven sigma-vector formulation with the folded one-electron operator. ⚠ Kuiva applies **no picture-change transformation** to L and S by default (the same choice OpenMolcas RASSI makes); what removing that approximation requires is [27].
 
-<a id="r184"></a>**[184]** E. Tiesinga, P. J. Mohr, D. B. Newell, B. N. Taylor, *Rev. Mod. Phys.* **93**, 025010 (2021). DOI: [10.1103/RevModPhys.93.025010](https://doi.org/10.1103/RevModPhys.93.025010) — CODATA 2018 recommended values: the free-electron g factor and the reporting value of the speed of light.
+<a id="r184"></a>**[184]** E. Tiesinga, P. J. Mohr, D. B. Newell, B. N. Taylor, *Rev. Mod. Phys.* **93**, 025010 (2021). DOI: [10.1103/RevModPhys.93.025010](https://doi.org/10.1103/RevModPhys.93.025010) — CODATA 2018 recommended values: the free-electron g factor, the reporting value of the speed of light, and the conversion table every energy in cm⁻¹, eV, K, meV, kJ/mol or kcal/mol is converted through.
 
-## Hyperfine coupling and nuclear data
-
-<a id="r201"></a>**[201]** N. J. Stone, *Table of Recommended Nuclear Magnetic Dipole Moments*, IAEA INDC(NDS)-0794 (2019). DOI: [10.61092/iaea.yjpc-cns6](https://doi.org/10.61092/iaea.yjpc-cns6) — the recommended nuclear magnetic dipole moments the tabulated nuclear g factors are derived from.
-
-<a id="r202"></a>**[202]** N. J. Stone, *Table of Nuclear Electric Quadrupole Moments*, IAEA INDC(NDS)-0833 (2021) — the companion compilation for electric quadrupole moments.
-
-<a id="r203"></a>**[203]** P. Pyykkö, *Mol. Phys.* **116**, 1328 (2018). DOI: [10.1080/00268976.2018.1426131](https://doi.org/10.1080/00268976.2018.1426131) — year-2017 nuclear quadrupole moments, and the source of their **signs**. ⚠ Several widely circulated tables carry the magnitude with the sign dropped; a quadrupole moment whose sign is not verified is stored as absent rather than as a magnitude, because the sign of Q is the sign of every splitting computed from it.
-
-<a id="r204"></a>**[204]** J. Meija, T. B. Coplen, M. Berglund, W. A. Brand, P. De Bièvre, M. Gröning, N. E. Holden, J. Irrgeher, R. D. Loss, T. Walczyk, T. Prohaska, *Pure Appl. Chem.* **88**, 293 (2016). DOI: [10.1515/pac-2015-0503](https://doi.org/10.1515/pac-2015-0503) — isotopic compositions of the elements; the natural abundances that decide which isotope a per-element hyperfine request means.
-
-<a id="r205"></a>**[205]** J. Autschbach, *J. Chem. Theory Comput.* **13**, 710 (2017). DOI: [10.1021/acs.jctc.6b01014](https://doi.org/10.1021/acs.jctc.6b01014) — hyperfine coupling under the X2C transformation, with the **unperturbed** X and R. That is the choice Kuiva makes, and it is what lets the hyperfine field be an *operator* usable between different states rather than a derivative of one state's energy.
-
-<a id="r206"></a>**[206]** L. Birnoschi, N. F. Chilton, *J. Chem. Theory Comput.* **18**, 4719 (2022). DOI: [10.1021/acs.jctc.2c00257](https://doi.org/10.1021/acs.jctc.2c00257) — Hyperion: hyperfine coupling from spin-orbit multireference wavefunctions. ⚠ The result carried over here is that after the picture change the Fermi-contact and spin-dipole mechanisms are **one** spin-dependent term and do not separate, so one total operator per Cartesian component is written and never an FC/SD/PSO decomposition of matrices.
-
-<a id="r207"></a>**[207]** Y. J. Franzke, J. M. Yu, *J. Chem. Theory Comput.* **18**, 323 (2022). DOI: [10.1021/acs.jctc.1c01027](https://doi.org/10.1021/acs.jctc.1c01027) — the complete X2C derivative for hyperfine coupling, its local (DLU) form, and the finite nucleus applied to the vector as well as the scalar potential. ⚠ Kuiva deliberately does **not** take the response of the decoupling to the nuclear moment; this is the reference for the size of what is left out.
-
-<a id="r208"></a>**[208]** E. Malkin, M. Repiský, S. Komorovský, P. Mach, O. L. Malkina, V. G. Malkin, *J. Chem. Phys.* **134**, 044111 (2011) — four-component hyperfine coupling with a **Gaussian magnetization** distribution equal to the nuclear charge distribution, which is the finite-nucleus model the hyperfine integrals inherit from the molecule.
-
-<a id="r209"></a>**[209]** A. L. Wysocki, K. Park, arXiv:[2309.09349](https://arxiv.org/abs/2309.09349) (2023) — hyperfine coupling for lanthanide single-molecule magnets, with the table of picture-change factors: the bare operator is wrong by 4–10 wherever s character carries spin density, which is why the hyperfine operator is *always* picture-changed here.
-
-<a id="r210"></a>**[210]** P. A. B. Haase, E. Eliav, M. Iliaš, A. Borschevsky, *J. Phys. Chem. A* **124**, 3157 (2020) — finite-nucleus and Bohr–Weisskopf contributions to hyperfine coupling; the orientation for how large the nuclear-model choice is at high Z.
-
-<a id="r211"></a>**[211]** K. Sharkas, B. Pritchard, J. Autschbach, *J. Chem. Theory Comput.* **11**, 538 (2015). DOI: [10.1021/ct500988h](https://doi.org/10.1021/ct500988h) — hyperfine coupling for Kramers doublets from spin–orbit multireference states, and the `A A^T = 3/[S(S+1)(2S+1)] · Tr_block(h_u h_v)` construction. ⚠ Kuiva uses it only as a **phase-invariant reduction** for reporting, in the same sense as the principal g values: no tensor is fitted, no sign is recovered, and nothing of the kind is written to a file. The matrices of the hyperfine field operator are what is stored, and any A tensor belongs to the external property code.
-
-<a id="r212"></a>**[212]** R. Feng, T. J. Duignan, J. Autschbach, *J. Chem. Theory Comput.* **17**, 255 (2021). DOI: [10.1021/acs.jctc.0c01005](https://doi.org/10.1021/acs.jctc.0c01005) — X2C property operators evaluated between spin–orbit states, and the caveat that a valence active space carries no core-s spin polarization, hence little of the isotropic (contact) coupling. That limitation is announced at the point a nucleus is selected and restated in the header of every file that carries these operators.
 
 ## The CI sigma vector and determinant addressing
 
@@ -506,6 +380,4 @@ data, under `tests/`, not here.
 
 <a id="r195"></a>**[195]** Å. Björck, *BIT* **7**, 1 (1967). DOI: [10.1007/BF01934122](https://doi.org/10.1007/BF01934122) — re-orthogonalized modified Gram–Schmidt.
 
-<a id="r196"></a>**[196]** B. N. Parlett, *The Symmetric Eigenvalue Problem*, SIAM Classics in Applied Mathematics 20 (1998), ch. 10–11 — the Rayleigh–Ritz interlacing argument behind "a converged subspace with a component on every eigenvector cannot skip a lower eigenvalue", which is why an energy window's witness roots are asked for with generic starting vectors.
-
-<a id="r197"></a>**[197]** E. Tiesinga, P. J. Mohr, D. B. Newell, B. N. Taylor, *Rev. Mod. Phys.* **93**, 025010 (2021). DOI: [10.1103/RevModPhys.93.025010](https://doi.org/10.1103/RevModPhys.93.025010) — CODATA 2018, the conversion table every energy in cm⁻¹, eV, K, meV, kJ/mol or kcal/mol is converted through.
+<a id="r215"></a>**[215]** B. N. Parlett, *The Symmetric Eigenvalue Problem*, SIAM Classics in Applied Mathematics 20 (1998), ch. 10–11 — the Rayleigh–Ritz interlacing argument behind "a converged subspace with a component on every eigenvector cannot skip a lower eigenvalue", which is why an energy window's witness roots are asked for with generic starting vectors.

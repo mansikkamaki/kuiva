@@ -183,11 +183,12 @@ def scalar_x2c_reference(molecule: Molecule, *, reference: str = "auto", fitting
                          configuration=None,
                          decoupling_options: Optional[Dict[str, object]] = None,
                          conv_tol: float = 1e-10, max_cycle: int = 200,
+                         conv_tol_grad: Optional[float] = None,
                          level_shift: float = 0.0, damp: float = 0.0,
                          init_guess: Optional[str] = None, diis=None,
                          diis_space: Optional[int] = None,
                          diis_start_cycle: Optional[int] = None,
-                         second_order: bool = False, stability: Optional[str] = None,
+                         second_order: bool = False, stability: Optional[str] = "auto",
                          guess_from=None, broken_symmetry=None,
                          bs_min_population: Optional[float] = None,
                          allow_unconverged_scf: bool = False,
@@ -200,7 +201,6 @@ def scalar_x2c_reference(molecule: Molecule, *, reference: str = "auto", fitting
                          orbit_pivots: bool = True, one_centre: bool = True,
                          gauge_origin=None, property_picture_change: bool = False,
                          anomaly_picture_change: bool = False,
-                         hyperfine=None,
                          atomic_reference: bool = False,
                          point_group: Optional[str] = None,
                          classification=None,
@@ -208,7 +208,7 @@ def scalar_x2c_reference(molecule: Molecule, *, reference: str = "auto", fitting
     """Run the scalar-X2C front-end for ``molecule`` and return the ingested reference.
 
     This is the front-end boundary: the returned :class:`ScalarX2CData` is PySCF-free and
-    is what the CASSCF/DMRG/NEVPT2 layers build on. It carries the scalar orbitals (one set
+    is what the CASSCF/NEVPT2 layers build on. It carries the scalar orbitals (one set
     for RHF/ROHF, two for UHF) *and* the two-component X2C Hamiltonian that spin-orbit
     coupling enters through. See :func:`kuiva.interface.pyscf_bridge.run_scalar_x2c` for the
     arguments.
@@ -242,11 +242,6 @@ def scalar_x2c_reference(molecule: Molecule, *, reference: str = "auto", fitting
     shifted-space workspace and vector sets) too, so a request those stages cannot hold is
     refused here, before the SCF is paid for. Planning only; the CASSCF still states its
     own space.
-    ``hyperfine`` names the nuclei whose hyperfine field operator is built — ``{"Tb1": True}``,
-    ``{"Dy": 163}``, ``{1: "159Tb"}`` — in the same per-atom addressing as ``basis`` and
-    ``configuration``. ⚠ Never a default and never "all magnetic nuclei" (one stored operator
-    per nucleus), always picture-changed whatever ``property_picture_change`` says, and it warns
-    that the contact part needs core-s spin polarization a valence active space does not carry.
 
     ``factors`` is where the three-index factor rows live: ``"in-core"``, ``"scratch"``
     (spilled to a scratch file after the decomposition and streamed back in sequential
@@ -273,7 +268,8 @@ def scalar_x2c_reference(molecule: Molecule, *, reference: str = "auto", fitting
                           screening=screening, screening_options=screening_options,
                           configuration=configuration,
                           decoupling_options=decoupling_options, conv_tol=conv_tol,
-                          max_cycle=max_cycle, level_shift=level_shift, damp=damp,
+                          max_cycle=max_cycle, conv_tol_grad=conv_tol_grad,
+                          level_shift=level_shift, damp=damp,
                           init_guess=init_guess, diis=diis, diis_space=diis_space,
                           diis_start_cycle=diis_start_cycle, second_order=second_order,
                           stability=stability, guess_from=guess_from,
@@ -287,7 +283,6 @@ def scalar_x2c_reference(molecule: Molecule, *, reference: str = "auto", fitting
                           one_centre=one_centre, gauge_origin=gauge_origin,
                           property_picture_change=property_picture_change,
                           anomaly_picture_change=anomaly_picture_change,
-                          hyperfine=hyperfine,
                           atomic_reference=atomic_reference,
                           point_group=(molecule.point_group if point_group is None
                                        else point_group),
@@ -507,7 +502,7 @@ def localize_active_space(reference: SpinorReference, space, sites, *,
     coeff : ndarray ``(2*nao, n)``, optional
         Localize *these* orbitals (AO basis) rather than the reference's guess — a converged
         ``CASSCFOutcome.coeff`` is the case this exists for, since the orbitals a multi-site
-        export or a tensor network is handed are the optimized ones.
+        calculation is handed are the optimized ones.
     columns : sequence of int, optional
         Localize only **these** active columns, rather than the whole active space. ⚠ The
         case this exists for is a space that is a shell *plus* something else: a bridge or
@@ -587,6 +582,8 @@ def localize_active_space(reference: SpinorReference, space, sites, *,
         out.subsection(log, "Fragment localization of the active space")
         result.report()
     return result
+
+
 
 
 def project_to_basis(source: SpinorReference, target: SpinorReference,
@@ -706,7 +703,8 @@ def projected_active_space(plan, target: SpinorReference, n_active_elec: int,
 def active_space_for(reference: SpinorReference, *, active=None, character=None,
                      n_active: Optional[int] = None,
                      n_active_elec: Optional[int] = None,
-                     threshold: Optional[float] = None):
+                     threshold: Optional[float] = None,
+                     allow_degenerate_cut: bool = False):
     """Resolve a user's active-space request into an
     :class:`~kuiva.mcscf.casci.ActiveSpace`.
 
@@ -736,9 +734,24 @@ def active_space_for(reference: SpinorReference, *, active=None, character=None,
     ``n_active_elec`` is optional in all forms: without it the count follows from aufbau. See
     :func:`kuiva.mcscf.casci.active_space` for the electron-count and Kramers-pair traps this
     enforces.
+
+    ⚠ **Every selection made here is checked for keeping degenerate orbital groups whole**
+    (:func:`kuiva.mcscf.casci.check_whole_groups`), against the reference's orbital energies —
+    the spectrum it is made on — and a selection that splits one is refused. Inside a
+    degenerate group the orbitals are an arbitrary rotation fixed by roundoff, so a split
+    group is a different active space at a different thread count. ``allow_degenerate_cut=True``
+    is the explicit opt-out. An already-resolved :class:`~kuiva.mcscf.casci.ActiveSpace` is
+    passed through unchecked: it was checked where it was resolved.
     """
     from ..mcscf.casci import (ActiveSpace, active_space, active_space_by_character,
-                               active_space_by_characters)
+                               active_space_by_characters, check_whole_groups)
+
+    def _checked(space):
+        if not allow_degenerate_cut:
+            check_whole_groups(space, reference.spinors.energy,
+                               kramers_paired=reference.spinors.kramers_paired,
+                               what="the active-space selection")
+        return _with_labels(space, reference)
 
     if isinstance(active, ActiveSpace):
         if character is not None:
@@ -753,9 +766,9 @@ def active_space_for(reference: SpinorReference, *, active=None, character=None,
     n_orb = reference.nspinor
     n_elec_total = reference.data.nelec_total
     if active is not None:
-        return _with_labels(
+        return _checked(
             active_space(active, n_orb, n_elec_total, n_active_elec=n_active_elec,
-                         kramers_paired=reference.spinors.kramers_paired), reference)
+                         kramers_paired=reference.spinors.kramers_paired))
     kwargs = {} if threshold is None else {"threshold": float(threshold)}
 
     if isinstance(character, list):
@@ -791,19 +804,19 @@ def active_space_for(reference: SpinorReference, *, active=None, character=None,
         elif n_active is not None and n_explicit != int(n_active):
             raise ValueError("the fragment counts sum to {} spinors but n_active = {}; drop "
                              "n_active or make them agree".format(n_explicit, n_active))
-        return _with_labels(active_space_by_characters(
+        return _checked(active_space_by_characters(
             reference.spinors_in_ao(), reference.data.s_ao, reference.ao_layout,
             n_elec_total, fragments=[tuple(e) for e in entries],
-            n_active_elec=n_active_elec, occupation=reference.spinors.occ, **kwargs), reference)
+            n_active_elec=n_active_elec, occupation=reference.spinors.occ, **kwargs))
 
     if n_active is None or int(n_active) % 2 != 0:
         raise ValueError("character selection needs an even n_active (whole Kramers pairs, "
                          "whole Kramers pairs only); got {!r}".format(n_active))
     atom, l = character
-    return _with_labels(active_space_by_character(
+    return _checked(active_space_by_character(
         reference.spinors_in_ao(), reference.data.s_ao, reference.ao_layout, n_elec_total,
         atom=atom, l=l, n_pairs=int(n_active) // 2, n_active_elec=n_active_elec,
-        occupation=reference.spinors.occ, **kwargs), reference)
+        occupation=reference.spinors.occ, **kwargs))
 
 
 def _with_labels(space, reference: SpinorReference):
@@ -948,10 +961,23 @@ def _window_from_checkpoint(resumed, solver, path):
     return solver.with_n_states(int(count))
 
 
+def _cut_allowed(allow_degenerate_cut: bool, active, coeff) -> bool:
+    """Whether :func:`active_space_for`'s degenerate-group check is to be skipped.
+
+    Only on the caller's explicit ``allow_degenerate_cut=True`` — and where it cannot mean
+    anything: explicit spinor indices into a caller-supplied ``coeff``. Those orbitals are not
+    the reference's canonical set, so the reference's orbital energies are not their spectrum
+    and grouping by them would refuse or pass at random; such orbitals (a converged CASSCF, a
+    localization, a checkpoint) were selected where they were made.
+    """
+    return bool(allow_degenerate_cut) or (coeff is not None and active is not None)
+
+
 def casci(reference: SpinorReference, *, active=None, character=None,
           n_active: Optional[int] = None, n_active_elec: Optional[int] = None,
           n_states=1, weights=None, coeff: Optional[np.ndarray] = None,
-          report: bool = True, classify: bool = True, **solver_kwargs):
+          report: bool = True, classify: bool = True, allow_degenerate_cut: bool = False,
+          **solver_kwargs):
     """A full CI at fixed orbitals over the chosen active space.
 
     The spectrum this returns **is** the spin-orbit spectrum: the CI is already
@@ -967,7 +993,9 @@ def casci(reference: SpinorReference, *, active=None, character=None,
     from ..mcscf.casci import casci as _casci
 
     space = active_space_for(reference, active=active, character=character,
-                             n_active=n_active, n_active_elec=n_active_elec)
+                             n_active=n_active, n_active_elec=n_active_elec,
+                             allow_degenerate_cut=_cut_allowed(allow_degenerate_cut, active,
+                                                               coeff))
     if report:
         out.section(log, "CASCI")
         space.report(log)
@@ -1095,7 +1123,7 @@ def casscf(reference: SpinorReference, *, active=None, character=None,
            checkpoint=None, restart=None, checkpoint_options: Optional[Dict] = None,
            solver_options: Optional[Dict] = None, callback=None, deadline=None, signals=None,
            preserve_symmetry: bool = False, report: bool = True, classify: bool = True,
-           **optimizer_kwargs):
+           allow_degenerate_cut: bool = False, **optimizer_kwargs):
     """State-averaged two-component CASSCF — the calculation this program exists for.
 
     Front-end to :func:`kuiva.mcscf.casscf`: resolves the active space (see
@@ -1202,8 +1230,11 @@ def casscf(reference: SpinorReference, *, active=None, character=None,
         space = ActiveSpace(spaces=resumed.spaces, n_elec=resumed.n_active_elec,
                             description="restored from {}".format(restart))
         if active is not None or character is not None:
+            # A comparison with the stored space, not a selection: the check ran when the
+            # stored space was chosen.
             requested = active_space_for(reference, active=active, character=character,
-                                         n_active=n_active, n_active_elec=n_active_elec)
+                                         n_active=n_active, n_active_elec=n_active_elec,
+                                         allow_degenerate_cut=True)
             if (not np.array_equal(requested.spaces.active, space.spaces.active)
                     or requested.n_elec != space.n_elec):
                 raise ValueError(
@@ -1216,7 +1247,9 @@ def casscf(reference: SpinorReference, *, active=None, character=None,
         orbitals = np.ascontiguousarray(resumed.coeff)
     else:
         space = active_space_for(reference, active=active, character=character,
-                                 n_active=n_active, n_active_elec=n_active_elec)
+                                 n_active=n_active, n_active_elec=n_active_elec,
+                                 allow_degenerate_cut=_cut_allowed(allow_degenerate_cut,
+                                                                   active, coeff))
         orbitals = reference.spinors_in_ao() if coeff is None else np.ascontiguousarray(coeff)
 
     if report:
@@ -1392,19 +1425,6 @@ def casscf_from_checkpoint(reference: SpinorReference, path, *, n_states=None, w
                 message + "; finish the optimization with casscf(restart=...) first, or pass "
                 "require_converged=False if an unconverged iterate is what you meant")
         log.warning("%s, and every number built on them inherits that", message)
-
-    if str(stored.space_key or "").startswith("dmrg"):
-        # ⚠ Not refused: the orbitals are the valuable half of the file and the pseudospin
-        # export re-solves the network from the integrals at them, so blocking this would
-        # block the route the file was written for. What is stated is that the *states* come
-        # back from a conventional CI, which is a different solver from the one that produced
-        # them -- and if the active space is past that solver's ceiling the memory refusal
-        # says so in its own terms rather than being pre-empted here.
-        log.warning("the checkpoint at %s was written by a tensor-network CASSCF (space key "
-                    "%r). Its orbitals are restored unchanged, but the states are re-solved "
-                    "by conventional CI at them: that is a different solver, and at a large "
-                    "active space it is a different method rather than the same answer",
-                    path, stored.space_key)
 
     stored_key = stored.metadata.get(STATE_AVERAGE_KEY)
     file_states, file_weights = parse_state_average_key(stored_key)

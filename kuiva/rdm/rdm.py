@@ -42,15 +42,11 @@ it", and the same is true of the block-completeness rule:
   computing one more root.
 * ⚠ **That policy lives in this module's Python wrapper, never in the kernel** (B8).
 
-3- and 4-RDMs are deliberately absent HERE — the network path has them
------------------------------------------------------------------------
+3- and 4-RDMs are deliberately absent here
+------------------------------------------
 They belong to SC-NEVPT2 (:mod:`kuiva.pt`), which stores no 3- or 4-RDM at all: the
-conventional-CI route works through applied strings and per-label perturber vectors, the
-network route through applied-string Gram contractions. The
-**network-side** builders do exist (:mod:`kuiva.dmrg.density`, ``network_rdm`` ranks 1–4):
-direct contraction, no cumulant — the chosen no-cumulant route — returning the same convention as
-this module (``Gamma_pqrs = <a+_p a+_r a_s a_q>``, pairs interleaved at every rank). The
-4-RDM is ``n_act^8`` — 6.4 GB at 12 active spinors, 22 GB at 14, 381 GB at 20
+conventional-CI route works through applied strings and per-label perturber vectors.
+The 4-RDM is ``n_act^8`` — 6.4 GB at 12 active spinors, 22 GB at 14, 381 GB at 20
 (:func:`kuiva.util.resources.rdm_gb`) — refused by the memory budget long before anything else binds.
 Nothing in *this* module should be extended to rank 3 or 4 by analogy: the ``F^H F`` trick
 does not generalize, since a rank-3 RDM needs a two-particle intermediate; a CI-exact

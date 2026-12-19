@@ -3,8 +3,8 @@
 The harder real cases, in the order they tend to show up: designing a state average, active
 spaces that a one-line selection cannot state, antiferromagnetically coupled centres,
 carrying orbitals between calculations, spectra at fixed orbitals, embedding in a crystal,
-spin-free reference runs, dynamic correlation, and the tensor-network route. Each section is
-self-contained; all of them assume [a first calculation](first-calculation.md).
+spin-free reference runs, dynamic correlation, and integer-spin ions.
+Each section is self-contained; all of them assume [a first calculation](first-calculation.md).
 
 ## Designing a state average
 
@@ -46,7 +46,8 @@ program. Four questions, asked before setting `n_states`:
    manifold split by ~2 cm⁻¹, **every diagnostic clean** — a wrong basin, which no check can
    see from inside the run. So: average whole terms; if a sub-manifold average is what you
    want, converge the whole-term (or full-space) average first, start the sub-manifold run
-   from those orbitals (`coeff=`), and check the manifold splitting of the result directly.
+   from those orbitals (`coeff=` of `kuiva.interface.api.casscf`), and check the manifold
+   splitting of the result directly.
 
 `boundary_check=0` switches the diagnostic off; `boundary_check=n` sets how many extra roots
 it solves. It never kills a run: a failure to *measure* the gap is a warning and **no**
@@ -100,26 +101,9 @@ move the cutoff clear of that state or to state a count. Full treatment:
 `character=(atom, l)` with `n_active=` states the simple case: the lowest Kramers pairs of a
 given angular-momentum character on a centre. `atom` may be a sequence of centres whose
 populations are pooled — the right form for equivalent centres whose canonical orbitals
-delocalize. There is no default active space: it is a physical statement. Three harder cases
-follow.
+delocalize. There is no default active space: it is a physical statement. The harder
+cases follow.
 
-**Or let the program state it.** [`AutoCAS`](../reference/stages/AutoCAS.md) turns the same
-kinds of statement — "the valence shells of the open d/f centres", "the bridge between these
-two", "this shell's bonding partners" — into orbitals, decides each feature class by probing
-the cheap CI, and proposes a state count with it:
-
-```python
-scf  = kuiva.ScalarSCF(molecule, atomic_reference=True).run()   # required by AutoCAS
-ref  = kuiva.Reference(scf).run()
-auto = kuiva.AutoCAS(ref).run()                                 # the detected d/f shells
-cas  = kuiva.CASSCF(auto).run()                                 # space, orbitals AND count
-```
-
-It prints every keep and drop with the number it was decided on, and what it hands over is
-the same kind of object the forms below produce — a stated space and a stated count — so
-nothing downstream changes. ⚠ The count it proposes is read off a *qualitative* probe, so
-what makes it a state count is still the state-average machinery described at the top of this
-page.
 
 ### Two shells in one active space
 
@@ -228,17 +212,22 @@ Localization rotates inside the active space so that every orbital sits on one s
 sequential fragment projection (SPADE [[115]](../references.md#r115)):
 
 ```python
-from kuiva.interface.api import active_space_for, localize_active_space
+from kuiva.interface.api import active_space_for, casscf, localize_active_space
 
-space = active_space_for(ref, character=([0, 1], "d"), n_active=20, n_active_elec=2)
-local = localize_active_space(ref, space, [0, 1])          # one site per metal
-cas   = kuiva.CASSCF(ref, active=space, coeff=local.coeff).run()
+sref  = ref.reference                    # the container the Reference stage produced
+space = active_space_for(sref, character=([0, 1], "d"), n_active=20, n_active_elec=2)
+local = localize_active_space(sref, space, [0, 1])          # one site per metal
+cas   = casscf(sref, active=space, coeff=local.coeff)
 ```
+
+(The `CASSCF` stage takes its orbitals from its upstream and has no `coeff=`; orbitals that
+came from elsewhere go through the function, or through `kuiva.CASCI(ref, active=...,
+coeff=...)` at fixed orbitals.)
 
 ⚠ It changes no number — the rotation is active-active, so the CI energy is invariant to
 machine precision (measured 5e-15 Eh). What it changes is what the orbitals *mean*: it is
-what a broken-symmetry guess flips, what a multi-centre pseudospin export partitions, and
-what a tensor network wants its modes ordered by. A site may be a whole fragment
+what a broken-symmetry guess flips.
+A site may be a whole fragment
 (`[["Fe", 3, 4], ...]`) and `counts=` states an uneven split. A set that does not localize
 is **refused** with its populations printed, since a site partition that is half delocalized
 is one in name only.
@@ -486,49 +475,10 @@ pt.multiplets()                                   # barycentres beside the per-s
   the treatment is reporting rather than repair: `multiplets()` gives barycentres beside the
   per-state energies, with the member spread visible.
 - All eight excitation classes are a *partition* of the first-order interacting space, so a
-  restricted `classes=` gives a **partial** `E2` and says so. ⚠ A tensor-network reference
-  reaches NEVPT2 with six of the eight classes served; that `E2` is a loud **partial** sum,
-  not comparable with a complete NEVPT2.
+  restricted `classes=` gives a **partial** `E2` and says so.
 - ⚠ On a `CASCI` source the total is `E(CASCI) + E2` — a different reference from
   `E(CASSCF) + E2` and not comparable with it.
 
-## Beyond the CI ceiling: the tensor-network solver
-
-The conventional CI reaches 20–22 half-filled spinors at an 8 GB memory limit (a bound on
-the determinant count, so it moves with the limit; dilute or nearly-full spaces run well
-past it). Beyond that, the same CASSCF runs on the in-house tree tensor network
-[[117]](../references.md#r117)[[125]](../references.md#r125) through the same orbital
-optimizer:
-
-```python
-pre = kuiva.CheapCI(ref, character=..., n_active=..., n_active_elec=...).run()
-cas = kuiva.CASSCF(pre, solver="dmrg", n_states=4, graph="mutual-information",
-                   solver_options=dict(max_bond=128, adaptive=True)).run()
-```
-
-`solver_options` must carry `max_bond` and may carry `adaptive=True` (network-topology
-changes adopted only when they lower the energy at fixed integrals), a `bond_schedule` ramp,
-and `expansion=` (the deterministic subspace expansion
-[[130]](../references.md#r130)[[129]](../references.md#r129), for escaping local minima
-without an RNG in the trajectory). `graph=` seeds the topology from the cheap CI's
-entanglement [[111]](../references.md#r111). ⚠ **Read `w_disc`** — the largest discarded
-weight, in the iteration table and on the finished stage as `cas.max_discarded`: it is the
-network's primary quality number, and every energy from this solver has to be quoted with
-it. Truncation *growing* as the orbitals move is the signal that `max_bond` is too small.
-`kuiva.dmrg.bond_series` runs the ascending-bond-dimension series behind an
-`E(w_disc → 0)` extrapolation [[131]](../references.md#r131), reported with the series and
-its fit residual beside it, never alone.
-
-An energy window works on this route too, and costs differently: every rung of its ladder is
-a whole sweep campaign, which the rung table prints in sweeps and CPU seconds. Two things to
-plan for. The witness the verdict is read against is a **converged network root**, so the
-narrowest two-site window of the topology has to hold the count *and* a whole Kramers pair
-above it — for a one-electron active space a tree of one-spinor nodes holds three roots
-whatever `max_bond` is, and a window it cannot witness is refused with a coarser node
-partition named as the fix. And with no `CheapCI` upstream to supply a first rung, the
-network runs a short **pilot** campaign at a small bond dimension for it, once per
-calculation; an upstream cheap CI saves that
-([dmrg](../methods/dmrg.md#resolving-a-state-count-on-the-network)).
 
 ## Non-Kramers ions: when the ground "doublet" is two singlets
 

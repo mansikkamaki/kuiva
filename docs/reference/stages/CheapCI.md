@@ -4,21 +4,19 @@ A cheap selected CI [[90]](../../references.md#r90)[[91]](../../references.md#r9
 the shared orbital optimizer: the raw spinor guess in, physical active orbitals out. Its two
 products feed the stages after it — the rotated orbitals (natural in the active space) start
 the [`CASSCF`](CASSCF.md), and the entanglement data
-[[109]](../../references.md#r109)[[110]](../../references.md#r110) seeds a tensor-network
-topology. A `CASSCF` built on this stage inherits both, plus the active space stated here,
+[[109]](../../references.md#r109)[[110]](../../references.md#r110) is active-space evidence.
+A `CASSCF` built on this stage inherits the orbitals and the active space stated here,
 unless told otherwise.
 
-`reference` is a [`Reference`](Reference.md) or an [`AutoCAS`](AutoCAS.md); on the latter the
-space and the orbitals are inherited and a restated `character=` is refused, exactly as on
-the stages after it.
+`reference` is a [`Reference`](Reference.md).
 
 ⚠ **The pre-optimizer's total energy means nothing** and is deliberately not an attribute.
 What it claims — and what is asserted — is that the *occupations* converge long before the
 energy does, which is what makes it useful for selecting orbitals.
 
 **After `.run()`:** `.orbitals`, `.occupations`, `.natural_occupation`, `.entropy`,
-`.mutual_information`, `.suggested_active()`, `.dmrg_ordering()`, the full result as
-`.result`, and (with `avas=`) the AVAS result as `.avas`.
+`.mutual_information`, `.suggested_active()`,
+the full result as `.result`, and (with `avas=`) the AVAS result as `.avas`.
 
 ## Quick reference
 
@@ -34,6 +32,7 @@ identity).
 | option | default | meaning |
 |---|---|---|
 | `n_states` | `1` | states in the cheap average; also an `EnergyWindow` ([CASSCF](CASSCF.md#choosing-the-states-by-an-energy-cutoff)), resolved once on the *selected* space at the first solve and then **held** for this stage's own orbital loop — the pre-optimization is qualitative and its count is an estimate. `.n_states` is the resolved count afterwards, `.window` the resolution and `.spectrum_cm` the relative spectrum a downstream windowed stage takes its first rung from |
+| `allow_degenerate_cut` | `False` | ⚠ a selection splitting a degenerate orbital group is refused ([active-spaces](../../methods/active-spaces.md#active-spaces)) |
 | `max_iter` | `20` | macro-iteration budget |
 | `mode` | `"quasi-newton"` | the orbital step engine |
 | `conv_grad` | `1e-3` | gradient convergence — deliberately loose; occupations are what must converge |
@@ -60,7 +59,6 @@ identity).
 ```python
 pre = kuiva.CheapCI(ref, character=("Ti", "d"), n_active=10, n_active_elec=1).run()
 pre.suggested_active()        # fractionally occupied spinors — a LOWER BOUND, not an answer
-pre.dmrg_ordering()           # Fiedler ordering for a path network
 ```
 
 - ⚠ **`suggested_active()` is a lower bound by construction**: occupation-based selection
@@ -72,13 +70,10 @@ pre.dmrg_ordering()           # Fiedler ordering for a path network
 - `.spectrum_cm` is the **handoff**: a downstream `CASSCF` given the same window takes its
   ladder's first rung from this spectrum, re-resolved against that window. ⚠ A rung, never a
   verdict — a truncated CI in a truncated space is qualitative, which is exactly what a first
-  rung is for, and the rule is then run on the full solver's own spectrum. On the
-  tensor-network route it is what saves the pilot campaign
-  ([dmrg](../../methods/dmrg.md#resolving-a-state-count-on-the-network)).
-- `dmrg_ordering()` is the Fiedler ordering [[111]](../../references.md#r111)
-  [[112]](../../references.md#r112) of the active spinors by mutual information;
-  `graph="mutual-information"` / `"fiedler"` on a downstream `CASSCF(solver="dmrg")` builds
-  the network topology from the same data.
+  rung is for, and the rule is then run on the full solver's own spectrum.
+- `kuiva.rdm.fiedler_order(pre.mutual_information)` is the Fiedler ordering
+  [[111]](../../references.md#r111)[[112]](../../references.md#r112) of the active spinors by
+  mutual information.
 - **Exact Kramers pairing is restored on the orbitals before they leave this stage**: the
   truncated cheap CI's determinant space is not closed under time reversal, so its orbitals
   legitimately drift off pairing — while everything downstream (the state-averaging gate, a

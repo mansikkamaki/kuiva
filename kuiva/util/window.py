@@ -6,8 +6,7 @@ averaged over, extended to the top of any manifold the cutoff falls inside. This
 the three things every CI route shares — the request (:class:`EnergyWindow`), the pure rule
 (:func:`resolve_window`) and the ladder that drives a solver until the rule returns a verdict
 (:func:`resolve_states`) — and knows nothing about any solver. It sits in ``util/`` because
-``kuiva.dmrg`` may not import ``kuiva.mcscf`` and ``kuiva.ci`` may not import either; the
-rule has to live below all three.
+``kuiva.ci`` may not import ``kuiva.mcscf``, so the rule has to live below both.
 
 What a window resolves to is **a count**, and after that the calculation is the one the code
 already runs: the state-averaging gate (equalized weights inside a degenerate block, an odd
@@ -73,10 +72,8 @@ biased set alone, and a Krylov method cannot leave the invariant subspaces its s
 vectors lie in. The oracle is therefore asked with ``generic=True`` at every rung — the
 eigensolver's generic starting vectors go in front of the warm start — which is the
 Rayleigh-Ritz argument that a converged subspace with a component on every eigenvector cannot
-skip a lower one. The oracle's spectrum must also be **converged**: on the tensor network a
-*local* extra root bounds the true next eigenvalue from above and can prove a window
-incomplete but never complete, and :attr:`WindowResolution.witness` states which kind was
-used, every time.
+skip a lower one. The oracle's spectrum must also be **converged**, and
+:attr:`WindowResolution.witness` states which kind of root was used, every time.
 
 Per-irrep form
 --------------

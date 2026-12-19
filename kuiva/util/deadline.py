@@ -24,7 +24,7 @@ Three rules shape everything here.
 
 **Granularity, stated honestly.** The deadline acts through the orbital optimizer's
 ``callback(info)`` seam, so it can stop the run **between macro-iterations and nowhere
-else**. One CI solve, one DMRG solve and one NEVPT2 excitation class are uninterruptible;
+else**. One CI solve and one NEVPT2 excitation class are uninterruptible;
 if a single macro-iteration outlives the allocation, no deadline can help, and the reserve
 arithmetic will simply refuse to start another one.
 

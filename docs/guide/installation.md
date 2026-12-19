@@ -56,11 +56,10 @@ choosing a width silently would make every run's cost figures a property of the 
 
 ## The optional compiled backend
 
-A handful of measured-hot kernels — the determinant connection scan, the tensor-network
-block GEMM, its sparse-operator sibling and the block matricization that feeds them — have
-C++ implementations behind the same
-registry the NumPy ones live in, bound through pybind11 [[4]](../references.md#r4). If you
-have the Intel oneAPI toolchain:
+Measured-hot kernels have C++ implementations behind the same registry the NumPy ones live
+in, bound through pybind11 [[4]](../references.md#r4); the determinant connection scan has
+one.
+If you have the Intel oneAPI toolchain:
 
 ```bash
 cd cpp && ./configure && make && make check   # writes kuiva/_native<...>.so, git-ignored

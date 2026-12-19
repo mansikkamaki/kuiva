@@ -60,6 +60,15 @@ REF_OUT = REPO / "tests/reference/tier1_pyscf.json"
 
 SCF_CONV_TOL = 1e-10
 MCSCF_CONV_TOL = 1e-9
+#: ⚠ **An open-shell record is converged to an internally STABLE solution, or it is not
+#: reproducible.** An ROHF of a degenerate open shell (ce3p, dy3p, cecl3) has several
+#: stationary points, and which one an unfollowed SCF stops on is decided by roundoff: the
+#: ce3p record written before this rule was a saddle 7.9e-4 Eh above the minimum, reached at
+#: four threads and missed at one and two, so the bridge test passed or failed with the
+#: thread count. This is the bridge's ``stability="follow"``, and the bridge test asks for
+#: the same, so record and test state one protocol. (A tighter orbital gradient was measured
+#: as well and changes nothing: the points reached are already converged.)
+SCF_STABILITY_MAX_FOLLOW = 3
 
 
 # --- helpers ----------------------------------------------------------------------------
@@ -153,6 +162,22 @@ def make_mf(mol, sfx2c: bool = True):
     mf.conv_tol = SCF_CONV_TOL
     mf.max_cycle = 300
     return mf
+
+
+def follow_to_stable(mf):
+    """Internal stability analysis, re-solving out of an unstable mode (``stability='follow'``).
+
+    Returns ``(e_scf or None, stable, n_follow)``. The same procedure as the bridge's own
+    follow: rotate along the unstable mode, rebuild the density, re-run the SCF from it.
+    Stability conditions: Seeger and Pople, J. Chem. Phys. 66, 3045 (1977).
+    """
+    e_scf, n_follow = None, 0
+    mo, _, stable, _ = mf.stability(internal=True, external=False, return_status=True)
+    while not stable and n_follow < SCF_STABILITY_MAX_FOLLOW:
+        n_follow += 1
+        e_scf = mf.kernel(dm0=mf.make_rdm1(mo, mf.mo_occ))
+        mo, _, stable, _ = mf.stability(internal=True, external=False, return_status=True)
+    return e_scf, bool(stable), n_follow
 
 
 def make_mc(mf, system: sysdef.System, nroots: Optional[Dict[int, int]] = None):
@@ -311,6 +336,12 @@ def run_system(system: sysdef.System, basis_name: str, do_nevpt2: bool = True) -
         if mf_soscf.converged:
             mf = mf_soscf
             rec["scf_second_order"] = True
+    if mf.converged and mol.spin != 0:
+        e_followed, stable, n_follow = follow_to_stable(mf)
+        if e_followed is not None:
+            e_scf = e_followed
+        rec["scf_stable"] = stable
+        rec["scf_stability_follows"] = n_follow
     rec["e_scf"] = float(e_scf)
     rec["scf_converged"] = bool(mf.converged)
     rec["e_nuc"] = float(mol.energy_nuc())

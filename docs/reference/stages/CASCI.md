@@ -3,9 +3,8 @@
 A full CI at orbitals that are **not** re-optimized — the scan primitive of this API.
 `upstream` is any finished stage that carries orbitals: a [`CASSCF`](CASSCF.md) (the usual
 one — spend one converged orbital set on a second spectrum without paying for a second
-optimization), a [`CheapCI`](CheapCI.md), an [`AutoCAS`](AutoCAS.md) (whose proposed state
-count an unstated `n_states` takes, announced in the output), or a plain
-[`Reference`](Reference.md) (the CI at the SCF guess). The orbitals come from that stage and so does the active space; what varies
+optimization), a [`CheapCI`](CheapCI.md),
+or a plain [`Reference`](Reference.md) (the CI at the SCF guess). The orbitals come from that stage and so does the active space; what varies
 here is everything else.
 
 ```python
@@ -30,6 +29,7 @@ more), `.energies`, `.coeff`, `.active`, the full result as `.result`, and
 | `coeff` | `None` | orbitals from elsewhere (a checkpoint, another program) — `Reference` upstream only, with `active=` |
 | `solver_options` | `{}` | the full-CI solver's options, as on `CASSCF` (`kramers="restricted"`, `conv_tol`, `enforce_kramers`, `degeneracy_tol`, …) |
 | `classify` | `True` | non-abelian classification of converged blocks |
+| `allow_degenerate_cut` | `False` | ⚠ a selection splitting a degenerate orbital group is refused ([active-spaces](../../methods/active-spaces.md#active-spaces)); not checked for `coeff=` or inherited orbitals |
 | `report` | `True` | the standard output blocks |
 
 ## The inheritance rules
@@ -62,10 +62,6 @@ there is none here. ⚠ A CASCI energy is variational at those orbitals and noth
 a state average the upstream CASSCF did not optimize, the orbitals are not stationary, and
 the levels can order themselves differently from a CASSCF over the same states.
 
-A `solver="dmrg"` CASSCF is a legal upstream — an exact CI at network-converged orbitals is
-a real check on a truncated result — but this is the conventional CI, so its determinant
-ceiling applies and past it the memory ledger refuses before it allocates.
 
 `CASCI` feeds [`NEVPT2`](NEVPT2.md) and [`PropertyDump`](PropertyDump.md) exactly as a
-`CASSCF` does — but not [`PseudospinExport`](PseudospinExport.md), which consumes converged
-*orbitals* rather than states and therefore belongs on the stage that optimized them.
+`CASSCF` does.

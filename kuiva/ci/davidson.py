@@ -210,9 +210,8 @@ N_GENERIC_GUESS = 4
 #:
 #: ⚠ They are added on a **cold** start only, by default. A supplied ``guess`` is a converged
 #: set from a nearby Hamiltonian and already spans what its own cold solve reached, so the
-#: bias being corrected is the fallback's, not the caller's — and ``dmrg/sweep.py`` supplies
-#: a guess at every bond of every sweep, where an extra application of ``H_eff`` is the
-#: expensive object. ⚠ **The exception is a warm start with FEWER vectors than roots**: the
+#: bias being corrected is the fallback's, not the caller's.
+#: ⚠ **The exception is a warm start with FEWER vectors than roots**: the
 #: new roots are then seeded from the biased padding alone, and a converged warm set says
 #: nothing about the sectors *it* never reached. That is the situation of every rung of the
 #: energy-window ladder (a rung supplies the previous rung's vectors and asks for more roots),
@@ -325,10 +324,8 @@ def _initial_subspace(diagonal: np.ndarray, n_roots: int, n_guess: int,
 
     ⚠ **A supplied ``guess`` suppresses them by default, deliberately.** A warm start is a
     converged set from a nearby Hamiltonian, so it already spans the sectors its own cold solve
-    reached, and the bias being corrected is the *fallback* below. The cost matters:
-    ``dmrg/sweep.py`` calls this once per bond of every sweep with the current tensors as the
-    guess, where one application of ``H_eff`` is the expensive object, and padding there would
-    buy nothing. It is also what keeps every warm-started result bitwise unchanged.
+    reached, and the bias being corrected is the *fallback* below.
+    It is also what keeps every warm-started result bitwise unchanged.
     ``generic=True`` overrides it for a warm start that carries *fewer* vectors than roots (a
     rung of the energy-window ladder), where the new roots would otherwise be seeded from the
     biased padding alone; ``generic=False`` suppresses them even cold, which exists so a test
@@ -432,9 +429,8 @@ def davidson(apply_h: Callable[[np.ndarray], np.ndarray], diagonal: np.ndarray,
         ``C -> H C`` for ``(m, ndet)`` vectors at once, rows independent. When given, the
         solver hands every iteration's new directions — and the starting set — to it in
         **one** call instead of ``m`` calls of ``apply_h``. It exists for an operator whose
-        application has a large per-call cost that is independent of the vector: the
-        tensor-network two-site Hamiltonian, whose contraction chain is orchestrated in
-        Python once per call and whose block GEMMs gain rows with every extra vector. The
+        application has a large per-call cost that is independent of the vector.
+        The
         iteration itself is unchanged — the directions are built and orthonormalized
         exactly as without it, then applied together — so a caller that passes
         ``apply_block(C) = stack(apply_h(c) for c in C)`` gets a bitwise-identical

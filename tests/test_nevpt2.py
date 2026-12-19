@@ -1354,7 +1354,8 @@ def test_per_class_values_match_pyscf_in_the_scalar_limit():
     Kuiva starts from the **uncanonicalized** CASCI orbitals and canonicalizes them itself,
     while PySCF additionally rotates its active space to natural orbitals. Agreement therefore
     also demonstrates the invariance of the class quantities under an active-space rotation —
-    the property that will let FIC and a DMRG reference plug into the same classes.
+    the property that will let FIC
+    plug into the same classes.
 
     ⚠ It is also the only external check on the **contraction group**. PySCF labels by spatial
     orbital and Kuiva by degenerate-``eps`` group, which in the scalar limit are different
@@ -1475,8 +1476,10 @@ def test_the_dependency_runs_one_way():
 
     repo = pathlib.Path(__file__).resolve().parents[1]
     offenders = []
-    for package in ("ci", "mcscf", "rdm", "x2c", "dmrg", "amf", "integrals", "interface",
-                    "props", "spinor", "orth", "basis", "io", "util", "qc"):
+    for package in ("ci", "mcscf", "rdm", "x2c",
+                    "amf", "integrals", "interface",
+                    "props", "spinor", "orth", "basis", "io", "util",
+                    ):
         for path in sorted((repo / "kuiva" / package).rglob("*.py")):
             if "__pycache__" in path.parts:
                 continue

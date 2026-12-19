@@ -2,8 +2,8 @@
 
 One module owns the descriptor — components, moduli, composition, conjugation — and every
 other layer consumes it: the front end assigns labels to orbitals, the CI blocks its
-determinants by them, the orbital optimizer masks rotations between them, and the
-tensor-network layer widens its ``QuantumNumber`` with them. Nothing here imports from any
+determinants by them, and the orbital optimizer masks rotations between them.
+Nothing here imports from any
 consumer, and nothing here needs an integral library or a ``Mole``: it takes the AO layout,
 plain coefficient arrays and an overlap matrix.
 
@@ -40,8 +40,7 @@ from .operators import (AOOperation, ao_operation, ao_signs, atom_permutation,
 from .report import (character_table, correspondence_table, double_character_table,
                      report, sector_table)
 from .sectors import (SectorTable, assert_sector_symmetry, determinant_labels,
-                      mode_bases, resolve_state_request, sector_charge,
-                      sector_violation)
+                      resolve_state_request, sector_violation)
 
 __all__ = ["AOOperation", "Classification", "DoubleGroup", "GROUPS", "Generator",
            "Group", "MolecularSymmetry", "StateClassifier",
@@ -50,6 +49,6 @@ __all__ = ["AOOperation", "Classification", "DoubleGroup", "GROUPS", "Generator"
            "atom_permutation", "character_table", "correspondence_table", "detect_operations", "point_set_operations",
            "determinant_labels", "detect_point_group", "double_character_table", "double_group",
            "group_from_operations", "group_operations", "label_scalar_orbitals",
-           "mode_bases", "report", "sector_charge",
+           "report",
            "resolve_group", "resolve_state_request",
            "sector_table", "sector_violation"]

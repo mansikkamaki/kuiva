@@ -13,7 +13,7 @@ Three things are worth testing here and they are of different kinds.
    which configurations exist. A core hole accepted here would become a mean field of a
    different state, with nothing in the output to say so.
 
-3. **The package boundary**, asserted from the sources as ``kuiva.qc``'s is: nothing in the
+3. **The package boundary**, asserted from the sources: nothing in the
    calculation path may import ``kuiva.extras``, and nothing here may pull PySCF in at import
    time.
 
@@ -205,14 +205,15 @@ def _top_level_imports(tree):
 def test_the_dependency_runs_one_way():
     """⚠ Nothing in the calculation path may import ``kuiva.extras``.
 
-    The mirror of ``test_qc_skeleton.py::test_the_dependency_runs_one_way``. A special-purpose
-    method is allowed to depend on the pipeline; the pipeline depending back on it — even
+    A special-purpose method is allowed to depend on the pipeline; the pipeline depending back on it — even
     through a convenience re-export in an ``__init__`` — would make a side feature part of
     every calculation, which is the one thing the package layout exists to prevent.
     """
     offenders = []
-    for package in ("ci", "mcscf", "rdm", "x2c", "dmrg", "amf", "integrals", "interface",
-                    "props", "spinor", "orth", "basis", "io", "util", "pt", "qc"):
+    for package in ("ci", "mcscf", "rdm", "x2c",
+                    "amf", "integrals", "interface",
+                    "props", "spinor", "orth", "basis", "io", "util", "pt",
+                    ):
         for path in _module_files(REPO / "kuiva" / package):
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.Import):

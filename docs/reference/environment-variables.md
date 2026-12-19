@@ -8,7 +8,7 @@ call overrides the environment, which overrides `defaults.conf`
 |---|---|---|
 | `KUIVA_MEMORY_GB` | GB, e.g. `32` | the memory limit for this job — what Kuiva may commit to its own arrays, not the machine's RAM. No built-in default: with no configured value either, a calculation refuses to start |
 | `KUIVA_CONFIG` | a path | an explicit `defaults.conf`, for batch scripts; takes precedence over the whole search path |
-| `KUIVA_NUM_THREADS` | an integer | the **total** thread budget; Kuiva spends it per stage (BLAS in dense stages, kernels in network sweeps). Fallback: `OMP_NUM_THREADS`, then every core the process may run on |
+| `KUIVA_NUM_THREADS` | an integer | the **total** thread budget; Kuiva spends it per stage (BLAS in dense stages, the compiled kernels in kernel-bound regions). Fallback: `OMP_NUM_THREADS`, then every core the process may run on |
 | `KUIVA_KERNELS` | `auto` (default), `numpy`, `native` | the kernel backend: compiled where available / pure NumPy (the reproducibility setting) / refuse if the build is missing or stale |
 | `KUIVA_AMF_CACHE` | a directory, or `off` | the persistent atomic mean-field cache (default `~/.cache/kuiva/amf`); on a cluster, point it at a shared filesystem ([clusters](../guide/clusters.md#a-batch-script-skeleton)) |
 | `KUIVA_SCRATCH` | a directory | the scratch directory. No built-in default and no `$TMPDIR`/cwd fallback: any scratch use refuses without one. A real disk, never a RAM-backed tmpfs |

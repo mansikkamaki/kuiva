@@ -32,8 +32,7 @@ key              what it tests
                  factorise back into. Planar D3h Ti(III): a1' + e'' + e' -> 5 Kramers
                  doublets once SOC is on.
 ``ti2cl6``       **multi-site**: two coupled d^1 centres. The 100-state d^1 (x) d^1 manifold
-                 is exactly the local-multiplet product structure the DMRG multi-site
-                 machinery must reproduce.
+                 is exactly the local-multiplet product structure.
 ``ti2cl6_far``   the same dimer at 25 A: the spectrum must factorise into the tensor product
                  of two monomer multiplets with energies E_A + E_B, giving 100 states in 15
                  blocks of size 4 (both sites on one level, 5 of them) and 8 (sites on
@@ -513,8 +512,8 @@ SYSTEMS: Tuple[System, ...] = (
                   "Ti-Cl(terminal) 2.20 A (NOT an optimised structure)",
         physics_note="MULTI-SITE: two coupled d^1 centres. 25 singlet + 25 triplet spin-free "
                      "roots span the one-electron-per-site manifold, giving 25 + 3*25 = 100 "
-                     "SOC states = the full 10 x 10 local-multiplet product. This is the "
-                     "structure dmrg/manifold.py must reproduce",
+                     "SOC states = the full 10 x 10 local-multiplet product"
+                     ,
     ),
     System(
         key="tif3", label="TiF3", atoms=_tif3(), charge=0, spin=1,
@@ -623,6 +622,7 @@ SYSTEMS_BY_KEY: Dict[str, System] = {s.key: s for s in SYSTEMS}
 EXPERIMENTAL_SPLITTING_CM: Dict[str, float] = {
     "b": 33.0, "al": 112.0, "ga": 826.0, "in": 2213.0, "tl": 7793.0,
 }
+
 
 
 def character_selection(system: System, *, centres=None) -> Dict:

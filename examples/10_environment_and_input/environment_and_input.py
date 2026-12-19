@@ -7,7 +7,7 @@ Runs in a few seconds on a neon atom and writes ``output/environment_and_input.o
 
 WHAT THIS SHOWS
 ---------------
-Three ways of stating an input that the first nine examples never needed, because they all
+Three ways of stating an input that the earlier examples never needed, because they all
 compute an isolated molecule in a basis this program already knows:
 
     Environment   a field of classical point charges around the molecule. A single-molecule

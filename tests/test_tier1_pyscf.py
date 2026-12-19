@@ -98,11 +98,17 @@ def scalar_reference(key: str) -> Dict:
     import systems as sysdef
 
     system = sysdef.get(key)
+    # ⚠ An open shell is followed to an internally stable solution, as the generator's record
+    # is: an ROHF of a degenerate open shell has several stationary points, and which one an
+    # unfollowed SCF stops on is decided by roundoff (ce3p: a saddle at four threads, the
+    # minimum 7.9e-4 Eh lower at one and two).
+    stability = "follow" if system.spin else None
 
     def build():
         mol = Molecule(atoms=list(system.atoms), basis=system.basis,
                        charge=system.charge, spin=system.spin)
-        data = scalar_x2c_reference(mol, fitting="conventional", screening="none")
+        data = scalar_x2c_reference(mol, fitting="conventional", screening="none",
+                                    stability=stability)
         return {"converged": bool(data.converged), "e_scf": float(data.e_scf),
                 "nao": int(data.nao), "nmo": int(data.nmo),
                 "nelec_total": int(data.nelec_total)}
@@ -110,7 +116,7 @@ def scalar_reference(key: str) -> Dict:
     return stages.checkpoint("scalar_scf",
                              {"system": key, "basis": system.basis, "charge": system.charge,
                               "spin": system.spin, "fitting": "conventional",
-                              "screening": "none"},
+                              "screening": "none", "stability": stability},
                              build, extra_sources=("tests/generate/systems.py",))
 
 
@@ -253,7 +259,7 @@ def test_kuiva_bridge_reproduces_scf(records, key):
 
     ⚠ **Marked as the test of ``scalar_scf``, so it always runs the SCF** . A regression lock served from a checkpoint locks the checkpoint, not the code. The
     stage is registered and the result is still *written* under ``--checkpoints=on``, so the
-    CASSCF and DMRG tests to come can start from this orbital set without paying for it.
+    CASSCF tests to come can start from this orbital set without paying for it.
     """
     pyscf = pytest.importorskip("pyscf")
 

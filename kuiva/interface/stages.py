@@ -3,7 +3,6 @@
 ::
 
     ScalarSCF -> Reference -> (CheapCI) -> CASSCF -> (NEVPT2) -> PropertyDump
-                                                             \\-> PseudospinExport
 
 :class:`CASCI` is the fixed-orbital sibling of :class:`CASSCF`: it takes any stage that
 carries orbitals — a :class:`Reference`, a :class:`CheapCI` or a finished :class:`CASSCF` —
@@ -29,7 +28,7 @@ varied without paying for a second orbital optimization.
 Each stage keeps a pointer to its upstream stage, so a downstream stage finds what it needs
 through the chain — ``PropertyDump(cas, "file.props")`` needs nothing else.
 
-The three shapes this module was designed on (each about a dozen lines)::
+The shapes this module was designed on (each about a dozen lines)::
 
     # a lanthanide free ion
     ion = kuiva.Molecule([("Er", (0.0, 0.0, 0.0))], basis="x2c-SVPall-2c", charge=3, spin=3)
@@ -44,11 +43,6 @@ The three shapes this module was designed on (each about a dozen lines)::
     cas = kuiva.CASSCF(pre, n_states=10).run()      # space and orbitals inherited from pre
     pt  = kuiva.NEVPT2(cas, frozen_core=-10.0).run()
     kuiva.PropertyDump(pt, "ticl3.props").run()     # corrected H; protocol in the header
-
-    # a DMRG-CASSCF and the pseudospin export
-    cas = kuiva.CASSCF(pre, solver="dmrg", n_states=4, graph="mutual-information",
-                       solver_options=dict(max_bond=128, adaptive=True)).run()
-    kuiva.PseudospinExport(cas, "dimer.psd", rule="dimension", dims=2).run()
 """
 from __future__ import annotations
 
@@ -71,8 +65,8 @@ from .api import (Molecule, SpinorReference as _SpinorData, active_space_for,
 
 log = get_logger(__name__)
 
-__all__ = ["ScalarSCF", "Reference", "AutoCAS", "CheapCI", "CASSCF", "CASCI", "NEVPT2",
-           "PropertyDump", "PseudospinExport"]
+__all__ = ["ScalarSCF", "Reference", "CheapCI", "CASSCF", "CASCI", "NEVPT2",
+           "PropertyDump"]
 
 
 def _allowed_options(*funcs, exclude: Sequence[str] = ()) -> set:
@@ -236,7 +230,8 @@ class ScalarSCF(_Stage):
     def stable(self) -> Optional[bool]:
         """Internal stability of the converged solution, or ``None`` if it was not measured.
 
-        ⚠ ``None`` is not ``True``: it means ``stability=`` was not asked for, and a check
+        ⚠ ``None`` is not ``True``: it means stability was not measured (an RHF under the
+        default ``stability="auto"``, or ``stability=False``), and a check
         written as ``if not scf.stable`` reads a run that never measured as unstable while
         ``if scf.stable`` reads it as stable. Compare against ``True``/``False`` explicitly.
         """
@@ -327,8 +322,18 @@ class Reference(_Stage):
 
 
 def _resolve_space(reference: Reference, *, active, character, n_active, n_active_elec,
-                   threshold, what: str):
-    """Resolve a stage's active-space request against a finished :class:`Reference`."""
+                   threshold, what: str, allow_degenerate_cut: bool = False,
+                   canonical: bool = True):
+    """Resolve a stage's active-space request against a finished :class:`Reference`.
+
+    ⚠ The selection is checked for keeping degenerate orbital groups whole
+    (:func:`kuiva.mcscf.casci.check_whole_groups`) unless the caller passed
+    ``allow_degenerate_cut=True``. ``canonical=False`` says the indices point into orbitals
+    that are *not* the reference's canonical set (inherited from an upstream stage, or given
+    as ``coeff=``): the reference's orbital energies are then not their spectrum and the check
+    cannot mean anything, so it is not run — those orbitals' own space was checked where it
+    was chosen.
+    """
     if active is None and character is None:
         raise ValueError(
             "{} needs an active space: give active=[spinor indices], character=(atom, l) "
@@ -338,11 +343,12 @@ def _resolve_space(reference: Reference, *, active, character, n_active, n_activ
             "no default".format(what))
     return active_space_for(reference.reference, active=active, character=character,
                             n_active=n_active, n_active_elec=n_active_elec,
-                            threshold=threshold)
+                            threshold=threshold,
+                            allow_degenerate_cut=bool(allow_degenerate_cut) or not canonical)
 
 
 def _resolve_avas(reference: Reference, upstream, avas, *, active, character,
-                  n_active, threshold, what: str):
+                  n_active, threshold, what: str, allow_degenerate_cut: bool = False):
     """Run an ``avas=`` request eagerly, returning ``(AVASResult, rotated orbitals)``.
 
     ⚠ **AVAS runs against the reference's own SCF orbitals and their integer occupations**,
@@ -383,6 +389,10 @@ def _resolve_avas(reference: Reference, upstream, avas, *, active, character,
                                     exclude=("reference", "coeff", "occupation", "report",
                                              "coeff_ao", "s_ao", "layout", "n_elec_total")),
                    "{} avas".format(what))
+    if allow_degenerate_cut:
+        # The stage-level opt-out reaches the projection-spectrum check too; an explicit
+        # avas=dict(allow_degenerate_cut=...) stands as given.
+        options.setdefault("allow_degenerate_cut", True)
     result = avas_active_space(reference.reference, report=False, **options)
     return result, result.coeff
 
@@ -394,7 +404,8 @@ class CheapCI(_Stage):
 
     Wraps :func:`kuiva.mcscf.preopt.preoptimize`. Its two products feed the stages after it:
     the rotated orbitals (natural in the active space) start the CASSCF, and the
-    entanglement data seeds the tensor-network topology. A :class:`CASSCF` built on this
+    entanglement data describes how the active orbitals are connected.
+    A :class:`CASSCF` built on this
     stage inherits both, plus the active space stated here, unless told otherwise.
 
     ⚠ The pre-optimizer's total energy means nothing and is deliberately not an attribute;
@@ -420,8 +431,8 @@ class CheapCI(_Stage):
 
     After :meth:`run`: :attr:`orbitals`, :attr:`occupations`, :attr:`natural_occupation`,
     :attr:`entropy`, :attr:`mutual_information`, :attr:`n_states`, :attr:`spectrum_cm`,
-    :attr:`window`, :meth:`suggested_active`, :meth:`dmrg_ordering`, the full
-    :class:`~kuiva.mcscf.preopt.PreoptResult` as :attr:`result`, and (with ``avas=``) the
+    :attr:`window`, :meth:`suggested_active`,
+    the full :class:`~kuiva.mcscf.preopt.PreoptResult` as :attr:`result`, and (with ``avas=``) the
     :class:`~kuiva.mcscf.avas.AVASResult` as :attr:`avas`.
     """
 
@@ -431,21 +442,15 @@ class CheapCI(_Stage):
     def __init__(self, reference, *, active=None, character=None,
                  n_active: Optional[int] = None, n_active_elec: Optional[int] = None,
                  threshold: Optional[float] = None, avas=None, n_states=1,
-                 **options) -> None:
+                 allow_degenerate_cut: bool = False, **options) -> None:
         super().__init__()
         from ..mcscf.preopt import cheap_ci, preoptimize
         from ..util.window import EnergyWindow, is_window_request
-        self._finished(reference, (Reference, AutoCAS), "CheapCI")
+        kinds = (Reference,)
+        self._finished(reference, kinds, "CheapCI")
         self.upstream = reference
         self.reference_stage = (reference if isinstance(reference, Reference)
                                 else reference.reference_stage)
-        if isinstance(reference, AutoCAS) and character is not None:
-            raise ValueError(
-                "character= selects against the orbitals the reference's own SCF produced, "
-                "and this cheap CI starts from the AutoCAS's instead: the AVAS projection "
-                "rotated them, so the selection could legitimately return a different set. "
-                "The space is inherited from the AutoCAS (leave it out), or stated as "
-                "active=[spinor indices]")
         _check_options(options, _allowed_options(preoptimize, cheap_ci,
                                                  exclude=self._EXCLUDE + ("n_states",)),
                        "CheapCI")
@@ -466,20 +471,16 @@ class CheapCI(_Stage):
                 avas = dict(avas, n_active_elec=n_active_elec)
             self.avas, self._orbitals = _resolve_avas(
                 self.reference_stage, reference, avas, active=active, character=character,
-                n_active=n_active, threshold=threshold, what="CheapCI")
+                n_active=n_active, threshold=threshold, what="CheapCI",
+                allow_degenerate_cut=allow_degenerate_cut)
             self.space = self.avas.space
-        elif isinstance(reference, AutoCAS) and active is None:
-            # The space and the orbitals travel together, exactly as they do from a CheapCI
-            # into a CASSCF: what the upstream selected is a statement about the orbitals it
-            # is handing over.
-            self.space, self._orbitals = reference.space, reference.orbitals
         else:
             self.space = _resolve_space(self.reference_stage, active=active,
                                         character=character, n_active=n_active,
                                         n_active_elec=n_active_elec, threshold=threshold,
-                                        what="CheapCI")
-            if isinstance(reference, AutoCAS):
-                self._orbitals = reference.orbitals
+                                        what="CheapCI",
+                                        allow_degenerate_cut=allow_degenerate_cut,
+                                        canonical=isinstance(reference, Reference))
         self.options = dict(options)
 
     def _execute(self) -> None:
@@ -520,11 +521,6 @@ class CheapCI(_Stage):
         self._check_ran()
         return self.result.suggest_active_space(**kwargs)
 
-    def dmrg_ordering(self) -> np.ndarray:
-        """Fiedler ordering of the active spinors for a path network."""
-        self._check_ran()
-        return self.result.dmrg_ordering()
-
     def _summary_entries(self):
         occ = ", ".join("{:.3f}".format(x) for x in self.occupations)
         entries = [
@@ -545,9 +541,8 @@ class CheapCI(_Stage):
 class _Unstated:
     """The value of ``n_states`` when the caller did not state one.
 
-    ⚠ It exists so that "unstated" and "one state" stay different things. The proposal of an
-    :class:`AutoCAS` upstream is taken **only** where nothing was said -- an explicit
-    ``n_states=1`` is a request for one state and stays one -- and a plain default of ``1``
+    ⚠ It exists so that "unstated" and "one state" stay different things: an explicit
+    ``n_states=1`` is a request for one state and stays one, and a plain default of ``1``
     could not tell the two apart.
     """
 
@@ -559,269 +554,15 @@ _UNSTATED = _Unstated()
 
 
 def _states_from_upstream(upstream, n_states, *, what: str):
-    """``(n_states, source)``: the proposal of an :class:`AutoCAS` upstream, or the default.
-
-    ⚠ **This is the one place a stage default changes on its upstream's account, and it is
-    announced** in the stage's own output. The count is taken where the proposal has one; a
-    proposal whose boundary lies above the cap has *no* count -- proposing a capped one would
-    be proposing a cut inside a manifold -- so there the window is taken instead, which
-    refuses rather than rounds.
+    """``(n_states, source)``: the stated count, or the default.
     """
     if n_states is not _UNSTATED:
         return n_states, ""
-    if not isinstance(upstream, AutoCAS):
-        return 1, ""
-    if upstream.n_states is not None:
-        return upstream.n_states, "proposed by AutoCAS"
-    return upstream.window, ("proposed by AutoCAS as a window: its manifold boundary is "
-                             "above the state cap, so there is no count to propose")
+    return 1, ""
 
 
-# --- 4. the automatic active space -----------------------------------------------------------
-
-class AutoCAS(_Stage):
-    """Choose the active space automatically from **stated targets**, and propose a count.
-
-    A stage between :class:`Reference` and the production one
-    (:class:`CASSCF` / :class:`CASCI` / :class:`CheapCI`), which accept it wherever they
-    accept a :class:`CheapCI`. It assembles an active space from *physical statements* of what
-    the calculation has to describe, decides each feature class by probing the cheap CI, and
-    hands on what a :class:`CheapCI` hands on -- orbitals, a stated space, a spectrum and an
-    ordering -- plus a proposed number of states::
-
-        auto = kuiva.AutoCAS(ref).run()                       # the detected d/f shells
-        cas  = kuiva.CASSCF(auto).run()                        # space, orbitals and count
-
-    ``targets`` is one statement or a list of them; ``None`` means "the valence shell of every
-    open d/f centre the reference shows", which is the level-0 default::
-
-        "shells"                                  every detected centre's valence shell
-        ("shell", "Dy")                           that element's centres
-        ("shell", ("Ti1", "Ti2"), "d")            these atoms, this shell
-        ("frontier", ("N1", "N2"))                a radical fragment's singly occupied pairs
-        ("frontier", ("N1", "N2"), 1, 1)          ... plus one occupied and one empty pair
-        ("bridge", ("Dy1", "Dy2"))                ligand orbitals between the two sites
-        ("bridge", ("Dy1", "Dy2"), ("O5",), 2)    ... on named atoms, at most two pairs
-        ("bonding", "Fe")                         the shell's metal-ligand bonding partners
-        ("double", "Ce")                          the correlating shell
-
-    Atoms are addressed as everywhere else (an element symbol, a label ``"Dy2"``, a 1-based
-    atom number, or a sequence of those for a fragment), and an element symbol **pools** every
-    atom of that element.
-
-    How a class is decided
-    ----------------------
-    ⚠ **The cheap CI probes, the spectrum decides, and entropy only prunes.** The shells are
-    the core; each further class is offered in a fixed priority order, its candidates pruned
-    by relative single-orbital entropy, and the class kept only if the *target manifold* --
-    the ground manifold's relative energies and the gap above it -- moved by more than
-    ``max(spectrum_tol x the manifold width, spectrum_tol_cm)``. A change under the tolerance
-    but above the measured noise floor is **"inconclusive, kept"**: a larger space is the safe
-    error, and the budget is what bounds it. Every verdict is printed with the number it was
-    taken on.
-
-    ⚠ **Every verdict is taken at fixed orbitals** -- the cheap CI at the candidate
-    construction's orbitals, each trial's determinants nested in the accepted space's -- and
-    the accepted space is pre-optimized once, at the end. Comparing two pre-optimizations
-    read the optimizer's trajectory: pairs that describe nothing moved the spectrum by up to
-    100 cm^-1, where at fixed orbitals they move it by a fraction of one. ⚠ And the probe's
-    determinant budget (``probe={"max_determinants": ...}``) must hold the product of the
-    sites' Hund configurations -- 32 768 for three d^5 ions -- or the stage refuses: below it a
-    selected CI cannot represent a coupled system's ground manifold at all.
-
-    ⚠ **A target shell is never pruned and never cut.** Its empty members *are* the
-    ligand-field spectrum, and a shell with pairs missing is a different physical statement
-    wearing the shell's name -- so over budget whole classes are dropped, lowest priority
-    first, and the core alone over budget **refuses** with the two ways out named.
-
-    ⚠ **The proposal is a proposal.** The count is read off a qualitative probe as the first
-    manifold boundary at or above the Hund ground-manifold floor; what makes it a state count
-    is the production stage's own machinery -- the state-averaging gate, the boundary
-    diagnostic at both ends, the window's ladder. :attr:`window` is the equivalent
-    :class:`~kuiva.util.window.EnergyWindow`, whose cutoff sits in the middle of the gap the
-    count was read at, so a production ladder re-resolves the same boundary against its own
-    spectrum.
-
-    Requirements and limits
-    -----------------------
-    ⚠ Needs ``atomic_reference=True`` on the :class:`ScalarSCF` (every shell is an AVAS
-    projection onto the free-atom orbitals) and a restricted or ROHF reference; both are
-    refused at construction, naming the knob. ⚠ Its space carries **no symmetry labels**, as
-    any AVAS space does -- the labels belong to the guess spinors and the projection has
-    rotated them -- so a per-irrep ``n_states`` is unavailable downstream. ⚠ Shells of two
-    different ``l`` (a heteronuclear 3d/4f pair) are **one** AVAS projection onto the union of
-    their reference shells, each pair attributed to the shell it projects onto most -- never
-    one projection per ``l``, whose second rotation re-mixes the first one's selection.
-
-    ``max_spinors`` / ``max_determinants`` bound the size; unstated, the budget is resolved
-    from the configured memory limit at the floor root count for ``solver="ci"`` and is a
-    provisional default for ``solver="dmrg"``. ``require=`` and ``exclude=`` pin or ban
-    orbitals by a character statement -- ``("character", atom, l, n_spinors[, skip_pairs])``
-    -- for what the probe cannot see; ``require=`` also takes ``("avas", atom, l,
-    n_spinors)``, pairs of that reference shell selected by the core's own union projection.
-
-    ⚠ **The cost is printed per round.** One fixed-orbital CI per round, one more for every
-    prune that removed something, and one pre-optimization of the accepted space.
-
-    After :meth:`run`: :attr:`space`, :attr:`orbitals`, :attr:`n_states`, :attr:`window`,
-    :attr:`floor`, :attr:`product_floor`, :attr:`spectrum_cm`, :attr:`rounds`,
-    :attr:`mutual_information`, :attr:`entropy`, :attr:`occupations`, :attr:`sites`,
-    :attr:`assembly` (the whole :class:`~kuiva.autocas.protocol.Assembly`), :attr:`result`
-    (the final :class:`~kuiva.mcscf.preopt.PreoptResult`), :meth:`dmrg_ordering`,
-    :meth:`fiedler_ordering`.
-    """
-
-    def __init__(self, reference: Reference, targets=None, *, solver: str = "ci",
-                 max_spinors: Optional[int] = None,
-                 max_determinants: Optional[int] = None,
-                 max_states: Optional[int] = None,
-                 spectrum_tol: Optional[float] = None,
-                 spectrum_tol_cm: Optional[float] = None,
-                 probe_noise_cm: Optional[float] = None,
-                 prune_rel: Optional[float] = None,
-                 manifold_gap_cm: Optional[float] = None,
-                 require=(), exclude=(), probe: Optional[Dict[str, Any]] = None,
-                 localize: bool = True, report: bool = True) -> None:
-        super().__init__()
-        from ..autocas import centres as _centres
-        from ..autocas import protocol as _protocol
-        from ..autocas.probe import ProbeBudget
-        from ..autocas.targets import parse_targets
-
-        self.reference_stage = self._finished(reference, Reference, "AutoCAS")
-        # Eager, and in this order: the two prerequisites of the method, then the statement
-        # itself. A misspelled target must fail here and not after the first probe.
-        _centres.check_reference(reference.reference)
-        self.targets = parse_targets(targets)
-        if solver not in ("ci", "dmrg"):
-            raise ValueError("solver must be 'ci' or 'dmrg'; got {!r}".format(solver))
-        self.solver_kind = solver
-        _check_options(dict(probe or {}),
-                       _allowed_options(ProbeBudget.__init__, exclude=("self",)),
-                       "AutoCAS probe")
-        self.probe_budget = ProbeBudget(**dict(probe or {}))
-        self.localize = bool(localize)
-        self.report = bool(report)
-        #: Everything that is not a target, forwarded to
-        #: :func:`kuiva.autocas.protocol.assemble` with the module's own defaults where
-        #: nothing was stated -- so the defaults live in one place and this stage never
-        #: restates a number.
-        self.options = {name: value for name, value in (
-            ("solver", solver), ("max_spinors", max_spinors),
-            ("max_determinants", max_determinants), ("max_states", max_states),
-            ("spectrum_tol", spectrum_tol), ("spectrum_tol_cm", spectrum_tol_cm),
-            ("probe_noise_cm", probe_noise_cm), ("prune_rel", prune_rel),
-            ("manifold_gap_cm", manifold_gap_cm)) if value is not None}
-        self.options["require"] = tuple(require)
-        self.options["exclude"] = tuple(exclude)
-        # A stated size is validated now, against nothing expensive: two statements of one
-        # size, or a determinant bound on a route that has no determinants.
-        _protocol.resolve_budget(solver=solver, n_elec=2, n_roots=2, max_spinors=max_spinors,
-                                 max_determinants=max_determinants, available_gb=1.0e9)
-
-    def _execute(self) -> None:
-        from ..autocas.protocol import assemble
-
-        reference = self.reference_stage.reference
-        self.assembly = assemble(reference, self.targets, probe_budget=self.probe_budget,
-                                 report=self.report, **self.options)
-        #: The assembled :class:`~kuiva.mcscf.casci.ActiveSpace`; its description is the
-        #: physical statement, never an index list.
-        self.space = self.assembly.space
-        #: ``(2*nao, n)`` AO-basis spinors the space's columns index -- the final probe's
-        #: pre-optimized, Kramers-repaired set.
-        self.orbitals = self.assembly.coeff
-        self.result = self.assembly.probe.result
-        self.entropy = self.assembly.probe.entropy
-        self.mutual_information = self.assembly.probe.mutual_information
-        self.occupations = self.assembly.probe.occupations
-        #: The final probe's relative state energies [cm^-1]. ⚠ Qualitative, exactly as a
-        #: :class:`CheapCI`'s is: a downstream energy window takes its ladder's first *rung*
-        #: from it and never a verdict.
-        self.spectrum_cm = self.assembly.probe.spectrum_cm
-        self.proposal = self.assembly.proposal
-        #: The proposed count, or ``None`` where the boundary is above the cap -- there the
-        #: window is the proposal and a count would be a cut inside the manifold.
-        self.n_states = self.proposal.n_states
-        #: The equivalent :class:`~kuiva.util.window.EnergyWindow`.
-        self.window = self.proposal.window
-        self.floor = self.assembly.floor
-        self.product_floor = self.assembly.product_floor
-        self.rounds = self.assembly.rounds
-        self.budget = self.assembly.budget
-        self.sites = None
-        self._localize()
-
-    def _localize(self) -> None:
-        """Localize the shells per centre, so the space has sites as well as orbitals.
-
-        ⚠ **A warning here, not the refusal the localizer raises.** A localization that did
-        not reach its population floor means the site *labels* are not trustworthy; the active
-        space is exactly as valid as it was, and what falls back is the tensor-network
-        ordering. It goes through :func:`kuiva.interface.api.localize_active_space` -- the
-        project's one site partition -- rather than a second implementation of "which centre
-        is this orbital on".
-        """
-        if not self.localize or len(self.assembly.site_atoms) < 2:
-            return
-        from ..autocas.protocol import shell_columns_after_probe
-
-        reference = self.reference_stage.reference
-        columns, note = shell_columns_after_probe(reference, self.assembly)
-        if columns is None:
-            log.warning("%s", note)
-            return
-        sites = [list(atoms) for atoms in self.assembly.site_atoms]
-        # Shell spinors per site from the centres, never an equal split: a 3d centre beside a
-        # 4f one is ten spinors and fourteen.
-        counts = (list(self.assembly.site_counts)
-                  or [int(columns.size // len(sites))] * len(sites))
-        try:
-            localization = localize_active_space(
-                reference, self.space, sites, coeff=self.orbitals, columns=columns,
-                counts=counts, report=self.report)
-        except ValueError as exc:
-            log.warning("the shells did not localize onto the individual centres, so no site "
-                        "partition is claimed and a tensor-network ordering falls back to the "
-                        "Fiedler order: %s", exc)
-            return
-        self.orbitals = localization.coeff
-        self.sites = tuple(tuple(int(c) for c in localization.site_columns(i))
-                           for i in range(localization.n_sites))
-        self.assembly.sites = self.sites
-
-    def dmrg_ordering(self) -> np.ndarray:
-        """Mode order for a tensor network: **site-blocked** where the sites are known.
-
-        ⚠ Unlike :meth:`CheapCI.dmrg_ordering`, which is always the Fiedler order of the
-        mutual information, this prefers the site partition -- because the topology of a
-        polynuclear space comes from which centre an orbital is on and never from
-        entanglement: a bridging orbital shares at most ``ln 2`` with either ion, so an
-        entanglement-ordered chain puts the pathway wherever the noise of a qualitative probe
-        happens to rank it. :meth:`fiedler_ordering` is the other one, by name.
-        """
-        self._check_ran()
-        return self.assembly.dmrg_ordering()
-
-    def fiedler_ordering(self) -> np.ndarray:
-        """The Fiedler order of the probe's mutual information -- what ``graph="fiedler"``
-        asks for, named so that it cannot be confused with the site-blocked one."""
-        self._check_ran()
-        return self.result.dmrg_ordering()
-
-    def summary(self) -> str:
-        text = super().summary()
-        rows = ["  rounds:"]
-        for record in self.rounds:
-            rows.append("    {:>2}  {:<9} {:<22} {:>3} spinors".format(
-                record.index, record.cls, record.verdict, record.n_spinors))
-        return "\n".join([text] + rows)
-
-    def _summary_entries(self):
-        entries = list(self.assembly.summary_entries())
-        entries.append(("orbitals", "pre-optimized, Kramers repaired"
-                        + (", shells localized per site" if self.sites else "")))
-        return entries
+#: The stages that hand on a stated active space and pre-optimized orbitals.
+_SPACE_STAGES = (CheapCI,)
 
 # --- 5. the CASSCF ---------------------------------------------------------------------------
 
@@ -838,38 +579,10 @@ class CASSCF(_Stage):
         Conventional complex determinant CI through :func:`kuiva.interface.api.casscf`,
         including ``checkpoint=``/``restart=`` and the state-average boundary diagnostic at
         both ends. ``solver_options`` go to :class:`~kuiva.mcscf.casci.FullCISolver`.
-    ``"dmrg"``
-        The in-house tree tensor network solver (:class:`~kuiva.dmrg.DMRGSolver`);
-        ``solver_options`` must carry ``max_bond`` and may carry ``adaptive=True``, which
-        routes the optimization through the event-gated driver
-        (:func:`~kuiva.mcscf.events.optimize_orbitals_events`) so network-topology changes
-        are adopted only when they lower the energy at fixed integrals. ``graph=`` seeds the
-        topology: a :class:`~kuiva.dmrg.NetworkGraph`, or ``"mutual-information"`` /
-        ``"fiedler"`` to build one from a :class:`CheapCI` upstream. The converged orbitals
-        are finished with one warm solve carrying the boundary diagnostic.
-        ``checkpoint=``/``restart=`` work on this route too and write **two** files: the
-        ordinary CASSCF checkpoint carries the trajectory — orbitals, RDMs,
-        orbital-optimizer state — and a sibling ``*.network.h5`` file carries the network
-        state itself, rolling, at the end of each completed sweep
-        (:mod:`kuiva.dmrg.checkpoint`). A restart resumes the trajectory and warm-starts
-        the network from that sibling; ⚠ an absent or unfitting network file warns and
-        starts the network cold, which costs time and not correctness. ``restart=`` needs
-        the frozen-chart driver — the event-gated one (``adaptive=True``, or a
-        ``bond_steps=`` ladder) does not resume an optimizer state.
-
-        Production controls, all through ``solver_options``: ``bond_schedule=`` ramps
-        the cap per sweep inside the first solve and ``expansion=`` perturbs its
-        truncations (the deterministic subspace expansion — see
-        :func:`kuiva.dmrg.sweep.solve_ttn`); ``bond_steps=[64, 128, 256]`` is the
-        per-macro-iteration cap ladder, a sequence of chart changes offered through the
-        propose/adopt seam — giving it selects the event-gated driver automatically, and
-        each rung is adopted only when it lowers the energy at fixed integrals. The
-        ``E(w_disc -> 0)`` extrapolation is a separate driver over a converged problem:
-        :func:`kuiva.dmrg.bond_series`.
 
     Remaining keyword options go to the orbital optimizer (``mode``, ``max_iter``,
-    ``conv_grad``, ``conv_energy``, ``max_step``, and for the event-gated driver ``tau``,
-    ``event_interval``, ...). ``mode="second-order"`` is the right explicit choice for a
+    ``conv_grad``, ``conv_energy``, ``max_step``, ...).
+    ``mode="second-order"`` is the right explicit choice for a
     heavy element or a large state average.
 
     Stopping before the allocation does
@@ -905,7 +618,7 @@ class CASSCF(_Stage):
     ⚠ **The granularity is one macro-iteration.** The run stops between them and nowhere
     else, so the decision is predictive: it stops when the time left is less than the
     longest recent iteration plus the estimated checkpoint write plus a stated margin. One
-    CI solve, and on the DMRG route one whole network solve, cannot be interrupted.
+    CI solve cannot be interrupted.
     ⚠ With ``checkpoint=``, the final write is **forced** past the cadence rules and happens
     before the stop; without one, the run still exits cleanly but keeps nothing, and says so.
 
@@ -920,8 +633,8 @@ class CASSCF(_Stage):
     signal handlers behind your back breaks embedding, test runners and notebooks, so the
     previous dispositions are restored when the stage ends, exception or not. ⚠ **A second
     signal is not waited for** — the handlers step aside and it acts at once. ⚠ **The
-    request outlives this stage**: a :class:`NEVPT2`, :class:`CASCI` or
-    :class:`PseudospinExport` started afterwards refuses with
+    request outlives this stage**: a :class:`NEVPT2`, a :class:`CASCI` or any other long stage
+    started afterwards refuses with
     :class:`~kuiva.util.signals.StopRequested` rather than beginning work the process will
     not live to finish, which is what makes a signalled run *exit* rather than merely pause.
 
@@ -988,11 +701,7 @@ class CASSCF(_Stage):
     is therefore the budget **across** rounds, and a window that never settles keeps the last
     converged result and says so rather than picking a side (:mod:`kuiva.mcscf.rounds`).
     ⚠ ``weights=`` is refused with a window. A :class:`CheapCI` upstream supplies the
-    ladder's first rung from its own spectrum; on the network route, where a rung is a whole
-    sweep campaign, a short **pilot** at a small bond dimension supplies it instead when
-    there is no upstream estimate, and the witness roots the verdict is read against are
-    converged network roots (:mod:`kuiva.dmrg.window`). The per-irrep form of a window is a
-    conventional-CI request and is refused with ``solver="dmrg"``.
+    ladder's first rung from its own spectrum.
 
     With point-group symmetry on (``point_group=`` at the front end), ``n_states`` may be a
     mapping ``{irrep: n}`` instead of a count — each irrep is then solved in its own sector of
@@ -1003,32 +712,28 @@ class CASSCF(_Stage):
     broken.
 
     After :meth:`run`: :attr:`energy`, :attr:`energies` (total state energies [Eh]),
-    :attr:`coeff`, :attr:`converged`, :attr:`active`, :attr:`solver`, plus per-solver
-    results (``"ci"``: :attr:`outcome`, :attr:`boundary`, :attr:`boundary_initial`;
-    ``"dmrg"``: :attr:`orbital`, :attr:`events`, :attr:`boundary_gap_cm`, :attr:`graph`,
-    :attr:`max_discarded` -- the largest ensemble truncation weight of the final sweep, the
-    network's primary quality number and the one a truncated result must be quoted with) and,
-    with ``project_from=``, :attr:`projection` — the
+    :attr:`coeff`, :attr:`converged`, :attr:`active`, :attr:`solver`, :attr:`outcome`,
+    :attr:`boundary`, :attr:`boundary_initial`
+    and, with ``project_from=``, :attr:`projection` — the
     :class:`~kuiva.orth.project.BasisProjection` carrying the orbitals it started from and the
     invariants that say whether the projection was worth using.
     """
-
-    _GRAPH_CHOICES = ("mutual-information", "fiedler", "site-blocked")
 
     def __init__(self, upstream, *, active=None, character=None,
                  n_active: Optional[int] = None, n_active_elec: Optional[int] = None,
                  threshold: Optional[float] = None, avas=None, n_states=_UNSTATED,
                  weights=None,
                  solver: str = "ci", solver_options: Optional[Dict[str, Any]] = None,
-                 graph=None, checkpoint=None, restart=None,
+                 checkpoint=None, restart=None,
                  checkpoint_options: Optional[Dict[str, Any]] = None,
                  callback: Optional[Callable[[dict], Optional[bool]]] = None,
                  deadline=None, signals=None,
                  preserve_symmetry: bool = False, project_from=None,
                  projection: Optional[Dict[str, Any]] = None,
-                 report: bool = True, **optimizer_options) -> None:
+                 report: bool = True, allow_degenerate_cut: bool = False,
+                 **optimizer_options) -> None:
         super().__init__()
-        self._finished(upstream, (Reference, CheapCI, AutoCAS), "CASSCF")
+        self._finished(upstream, (Reference,) + _SPACE_STAGES, "CASSCF")
         self.upstream = upstream
         self.reference_stage = (upstream if isinstance(upstream, Reference)
                                 else upstream.reference_stage)
@@ -1048,8 +753,10 @@ class CASSCF(_Stage):
                 "is inherited from the {0} (leave it out), or state it as active=[spinor "
                 "indices], which is a statement about the orbitals at hand"
                 .format(type(upstream).__name__))
-        if solver not in ("ci", "dmrg"):
-            raise ValueError("solver must be 'ci' or 'dmrg'; got {!r}".format(solver))
+        solvers = ("ci",)
+        if solver not in solvers:
+            raise ValueError("solver must be {}; got {!r}".format(
+                " or ".join(repr(s) for s in solvers), solver))
         self.solver_kind = solver
         from ..util.window import EnergyWindow, is_window_request, shared_window
         #: The energy window the count is resolved from, or ``None`` for a stated count.
@@ -1068,11 +775,6 @@ class CASSCF(_Stage):
         #: so every consumer of the count still works.
         self.state_request = dict(n_states) if isinstance(n_states, dict) else None
         if is_window_request(n_states):
-            if solver != "ci" and not isinstance(n_states, EnergyWindow):
-                raise ValueError(
-                    "a per-irrep energy window selects states per determinant sector, which "
-                    "is a conventional-CI request; a network solve targets one sector and "
-                    "takes a plain n_states=kuiva.EnergyWindow(...)")
             if weights is not None:
                 raise ValueError("weights= cannot be combined with an energy window: a "
                                  "window's weights are equal by construction and the "
@@ -1086,10 +788,6 @@ class CASSCF(_Stage):
                              if self.state_request is not None else int(n_states))
         self._n_states_arg = n_states
         self.preserve_symmetry = bool(preserve_symmetry)
-        if self.preserve_symmetry and solver != "ci":
-            raise ValueError("preserve_symmetry= constrains the shared orbital optimizer and "
-                             "is wired for solver='ci'; drive kuiva.mcscf directly with "
-                             "labels= for a network solver")
         self.weights = weights
         self.solver_options = dict(solver_options or {})
         self.checkpoint, self.restart = checkpoint, restart
@@ -1130,13 +828,15 @@ class CASSCF(_Stage):
                 avas = dict(avas, n_active_elec=n_active_elec)
             self.avas, self._orbitals = _resolve_avas(
                 self.reference_stage, upstream, avas, active=active, character=character,
-                n_active=n_active, threshold=threshold, what="CASSCF")
+                n_active=n_active, threshold=threshold, what="CASSCF",
+                allow_degenerate_cut=allow_degenerate_cut)
             self.space = self.avas.space
         requested = active is not None or character is not None
         if avas is None and project_from is not None:
             self._setup_projection(upstream, requested, active=active, character=character,
                                    n_active=n_active, n_active_elec=n_active_elec,
-                                   threshold=threshold, restart=restart)
+                                   threshold=threshold, restart=restart,
+                                   allow_degenerate_cut=allow_degenerate_cut)
         elif avas is None and restart is not None:
             if not Path(restart).exists():
                 raise ValueError("restart checkpoint {!r} does not exist".format(restart))
@@ -1146,25 +846,25 @@ class CASSCF(_Stage):
             self.space = (_resolve_space(self.reference_stage, active=active,
                                          character=character, n_active=n_active,
                                          n_active_elec=n_active_elec, threshold=threshold,
-                                         what="CASSCF")
+                                         what="CASSCF",
+                                         allow_degenerate_cut=allow_degenerate_cut,
+                                         canonical=isinstance(upstream, Reference))
                           if requested else None)
             if self.space is None and restart is None:
-                if isinstance(upstream, (CheapCI, AutoCAS)):
+                if isinstance(upstream, _SPACE_STAGES):
                     self.space = upstream.space
                 else:
                     _resolve_space(self.reference_stage, active=None, character=None,
                                    n_active=None, n_active_elec=None, threshold=None,
                                    what="CASSCF")            # raises with the guidance
             self._orbitals = (upstream.orbitals
-                              if isinstance(upstream, (CheapCI, AutoCAS)) else None)
+                              if isinstance(upstream, _SPACE_STAGES) else None)
         else:
             self._orbitals = None                            # built by run(), from the plan
 
         # -- per-solver eager validation ----------------------------------------------------
         from ..mcscf.orbopt import optimize_orbitals
         if solver == "ci":
-            if graph is not None:
-                raise ValueError("graph= is a tensor-network option; it needs solver='dmrg'")
             from ..mcscf.casci import FullCISolver, casscf as _mcscf_casscf
             _check_options(self.solver_options,
                            _allowed_options(FullCISolver.__init__,
@@ -1184,68 +884,12 @@ class CASSCF(_Stage):
             # them through here would let one be given twice.
             allowed.add("classify")
             _check_options(self.optimizer_options, allowed, "CASSCF (orbital optimizer)")
-        else:
-            from ..dmrg import DMRGSolver
-            from ..mcscf.events import optimize_orbitals_events
-            if "max_bond" not in self.solver_options:
-                raise ValueError(
-                    "solver='dmrg' needs solver_options=dict(max_bond=...): an uncapped "
-                    "tree state allocates charge-sector-maximal bond dimensions")
-            _check_options(self.solver_options,
-                           _allowed_options(DMRGSolver.__init__,
-                                            exclude=("self", "n_elec", "n_roots", "weights",
-                                                     "graph", "initial_state",
-                                                     "checkpoint", "restart")),
-                           "CASSCF solver_options (DMRGSolver; the topology is the "
-                           "stage-level graph= option, and checkpoint=/restart= are the "
-                           "stage-level arguments — the network-state file is derived "
-                           "from them)")
-            # bond_steps is a ladder of chart changes, and chart changes are events: it
-            # routes the optimization through the event-gated driver exactly as
-            # adaptive=True does, so the two share every consequence below.
-            self._adaptive = bool(self.solver_options.get("adaptive", False)) \
-                or self.solver_options.get("bond_steps") is not None
-            if restart is not None and self._adaptive:
-                raise ValueError(
-                    "restart= on the DMRG route needs the frozen-chart driver: the "
-                    "event-gated one (adaptive=True, or a bond_steps= ladder) re-derives "
-                    "its space by proposals and does not resume an optimizer state. "
-                    "Restart without them, or drive kuiva.mcscf directly")
-            driver = optimize_orbitals_events if self._adaptive else optimize_orbitals
-            allowed = _allowed_options(
-                driver, exclude=("factors", "h_ao", "c_spinor", "spaces", "ci_solver",
-                                 "e_nuc", "callback", "report", "optimizer_state",
-                                 "start_iteration", "space_key", "history",
-                                 "n_active_elec", "extra_columns", "repair_orbitals"))
-            _check_options(self.optimizer_options, allowed, "CASSCF (orbital optimizer)")
-            if isinstance(graph, str):
-                if graph not in self._GRAPH_CHOICES:
-                    raise ValueError("graph= must be a NetworkGraph or one of {}; got {!r}"
-                                     .format(self._GRAPH_CHOICES, graph))
-                if graph == "site-blocked":
-                    # ⚠ Refused rather than degraded: a site-blocked ordering is a statement
-                    # about which centre each orbital is on, and a stage with no site
-                    # partition has no such statement to make. Silently handing back an
-                    # entanglement order would answer a different question -- and for a
-                    # polynuclear space that is the wrong answer, since a bridging orbital
-                    # shares at most ln 2 with either ion.
-                    if not isinstance(upstream, AutoCAS) or upstream.sites is None:
-                        raise ValueError(
-                            "graph='site-blocked' orders the modes by which centre each "
-                            "orbital sits on, which needs an AutoCAS upstream whose shells "
-                            "localized onto their centres (one centre, or a localization "
-                            "that did not reach its population floor, leaves no partition to "
-                            "order by). Use graph='mutual-information' or 'fiedler'")
-                elif not isinstance(upstream, (CheapCI, AutoCAS)):
-                    raise ValueError("graph={!r} builds the topology from the cheap CI's "
-                                     "entanglement, so it needs a CheapCI or AutoCAS "
-                                     "upstream".format(graph))
-            self.graph_request = graph
 
     # -- starting from another basis ----------------------------------------------------
 
     def _setup_projection(self, upstream, requested, *, active, character, n_active,
-                          n_active_elec, threshold, restart) -> None:
+                          n_active_elec, threshold, restart,
+                          allow_degenerate_cut: bool = False) -> None:
         """Resolve everything a ``project_from=`` run needs, without doing the projection.
 
         The projection itself costs a one-electron integral over two bases and an
@@ -1257,7 +901,7 @@ class CASSCF(_Stage):
         """
         from ..orth.project import plan_columns
 
-        self._finished(self.project_from, (Reference, CheapCI, AutoCAS, CASSCF),
+        self._finished(self.project_from, (Reference,) + _SPACE_STAGES + (CASSCF,),
                        "CASSCF project_from")
         if restart is not None:
             raise ValueError(
@@ -1294,7 +938,8 @@ class CASSCF(_Stage):
             source_space = _resolve_space(source_stage, active=active, character=character,
                                           n_active=n_active, n_active_elec=n_active_elec,
                                           threshold=threshold,
-                                          what="CASSCF with project_from=Reference")
+                                          what="CASSCF with project_from=Reference",
+                                          allow_degenerate_cut=allow_degenerate_cut)
         self.source_space = source_space
 
         spaces = source_space.spaces
@@ -1333,8 +978,6 @@ class CASSCF(_Stage):
             self._run_projection()
         if self.solver_kind == "ci":
             self._execute_ci()
-        else:
-            self._execute_dmrg()
 
     def _announce_states(self) -> None:
         """Say so when the state count came from the upstream rather than from the caller.
@@ -1362,8 +1005,8 @@ class CASSCF(_Stage):
             cas = kuiva.CASSCF.from_checkpoint("run.h5", ref)      # no macro-iterations
             kuiva.PropertyDump(cas, "props.out").run()             # the dump nobody asked for
 
-        The result is an ordinary :class:`CASSCF`, so :class:`PropertyDump`,
-        :class:`NEVPT2`, :class:`CASCI` and :class:`PseudospinExport` all take it unchanged.
+        The result is an ordinary :class:`CASSCF`, so every stage that takes one —
+        :class:`PropertyDump`, :class:`NEVPT2`, :class:`CASCI` — takes it unchanged.
         See :func:`kuiva.interface.api.casscf_from_checkpoint` for what is checked, what is
         re-solved and why: in short, the file's system fingerprint must match ``reference``,
         the states are re-solved at the stored orbitals seeded by the stored CI vectors, and
@@ -1449,8 +1092,7 @@ class CASSCF(_Stage):
         """
         self.outcome = outcome
         #: What the property stages consume, under the name :class:`CASCI` uses for it too,
-        #: so a consumer of either stage asks one question. The network route has no such
-        #: object -- its states live in the solver -- and deliberately does not set it.
+        #: so a consumer of either stage asks one question.
         self.states = outcome
         self.active = outcome.active
         self.solver = outcome.solver
@@ -1465,7 +1107,7 @@ class CASSCF(_Stage):
         #: The resolution at the **starting** orbitals (``None`` for a stated count, and on
         #: a materialized or restarted stage): the window's counterpart of
         #: :attr:`boundary_initial`, and where the ladder's first rung says where it came
-        #: from — the handoff from an upstream :class:`CheapCI`, or the network's pilot.
+        #: from — the handoff from an upstream :class:`CheapCI`, for one.
         self.window_initial = outcome.window_initial
         self.rounds = outcome.rounds
         self.checkpoint_path = outcome.checkpoint_path
@@ -1475,311 +1117,6 @@ class CASSCF(_Stage):
         # consumer that asks the stage rather than the outcome sees the same answer.
         self.space = outcome.active
         self.n_states = int(np.asarray(outcome.ci.energies).size)
-
-    def _execute_dmrg(self) -> None:
-        import json
-
-        from ..dmrg import DMRGSolver
-        from ..mcscf.casci import BOUNDARY_MARGIN, ActiveSpace
-        from ..mcscf.events import optimize_orbitals_events
-        from ..mcscf.orbopt import CASIntegrals, optimize_orbitals
-
-        ref = self.reference_stage.reference
-        h_ao = ref.h_one_electron()
-        optimizer_options = dict(self.optimizer_options)
-        resumed = None
-        if self.restart is not None:
-            # ⚠ Read failure on an explicit restart is an ERROR that propagates, exactly as
-            # on the conventional-CI route: the user asked to resume, and silently starting
-            # over wastes what the file protects.
-            from ..io.checkpoint import (SYSTEM_KEY, check_system, read_checkpoint,
-                                         system_fingerprint)
-            resumed = read_checkpoint(self.restart)
-            # ⚠ Before the active space, exactly as on the conventional-CI route: a matching
-            # active space says nothing about whether these are the same molecule's orbitals.
-            check_system(resumed.metadata.get(SYSTEM_KEY), system_fingerprint(ref),
-                         self.restart, what="the checkpoint")
-            restored = ActiveSpace(spaces=resumed.spaces, n_elec=resumed.n_active_elec,
-                                   description="restored from {}".format(self.restart))
-            if self.space is not None and (
-                    not np.array_equal(self.space.spaces.active, restored.spaces.active)
-                    or self.space.n_elec != restored.n_elec):
-                raise ValueError(
-                    "the checkpoint at {} holds CAS({}, {}) and the arguments ask for "
-                    "CAS({}, {}); a restart continues the calculation that was "
-                    "interrupted, so leave the active space out or make it match"
-                    .format(self.restart, restored.n_elec, restored.n_active,
-                            self.space.n_elec, self.space.n_active))
-            self.space = restored
-            orbitals = np.ascontiguousarray(resumed.coeff)
-        else:
-            orbitals = self._orbitals if self._orbitals is not None else ref.spinors_in_ao()
-        options = dict(self.solver_options)
-        from ..dmrg.checkpoint import NetworkCheckpointPolicy, network_state_path
-        if self.checkpoint is not None:
-            # The cadence knobs of checkpoint_options= govern both files: they are
-            # statements about the machine (budget, disk, interval), not about which
-            # object is being protected.
-            shared = {k: v for k, v in (self.checkpoint_options or {}).items()
-                      if k in ("budget_gb", "min_interval", "cost_fraction")}
-            options["checkpoint"] = NetworkCheckpointPolicy(
-                network_state_path(self.checkpoint), **shared)
-        if resumed is not None:
-            network_file = network_state_path(self.restart)
-            if network_file.is_file():
-                options["restart"] = network_file
-            else:
-                log.warning("no network-state file at %s beside the checkpoint; the "
-                            "restart resumes the orbital trajectory and the first solve "
-                            "rebuilds the network from scratch (time, not correctness)",
-                            network_file)
-        solver = DMRGSolver(self.space.n_elec,
-                            n_roots=(self.window_request if self.window_request is not None
-                                     else self.n_states),
-                            weights=self.weights, graph=self._resolve_graph(), **options)
-        # Resolve the default topology now, so the solver's space_key names a real chart:
-        # a restart compared against "dmrg:unset" would clear curvature that belongs to
-        # exactly this surface.
-        solver._ensure_chart(self.space.n_active)
-        if resumed is not None:
-            from .api import _check_restart_state_average, _window_from_checkpoint
-            if self.window_request is not None:
-                # ⚠ The count comes from the FILE and the window is what is compared: a
-                # restart continues the calculation that was interrupted, and that
-                # calculation ran at one count. Re-resolving here would start the round loop
-                # from a ladder at the restored orbitals and could pick another one.
-                solver = _window_from_checkpoint(resumed, solver, self.restart)
-            _check_restart_state_average(resumed, solver, self.restart)
-            # ⚠ The LIVE solver's key, never the file's own (see api.casscf): handing the
-            # checkpoint its own key back would compare the file with itself and restore
-            # curvature across any chart change without a word.
-            optimizer_options.update(resumed.optimizer_kwargs(
-                space_key=solver.space_key()))
-        hook = self.callback
-        policy = None
-        if self.checkpoint is not None:
-            from ..io.checkpoint import CheckpointPolicy
-            from ..io.checkpoint import SYSTEM_KEY, system_fingerprint
-            metadata = {"active_space": self.space.description}
-            fingerprint = system_fingerprint(ref)
-            if fingerprint is not None:
-                metadata[SYSTEM_KEY] = fingerprint
-            if ref.data.soc is not None:
-                metadata["hamiltonian"] = json.dumps(ref.data.soc.provenance(),
-                                                     sort_keys=True)
-            policy = CheckpointPolicy(self.checkpoint, solver=solver, metadata=metadata,
-                                      n_active_elec=self.space.n_elec, chain=self.callback,
-                                      deadline=self.deadline, signals=self.signals,
-                                      **(self.checkpoint_options or {}))
-            hook = policy.callback
-        elif self.deadline is not None or self.signals is not None:
-            hook = self.callback
-            if self.deadline is not None:
-                hook = self.deadline.as_callback(chain=hook)
-            if self.signals is not None:
-                hook = self.signals.as_callback(chain=hook)
-        driver = optimize_orbitals_events if self._adaptive else optimize_orbitals
-        if self.report:
-            out.section(log, "CASSCF (DMRG solver)")
-            self.space.report(log)
-            if resumed is not None:
-                resumed.report(log)
-            if self.deadline is not None:
-                self.deadline.report(log)
-            if self.signals is not None:
-                self.signals.report(log)
-        raise_if_pending("this DMRG-CASSCF")
-        if self.deadline is not None:
-            # ⚠ The granularity is a macro-iteration, and on this route one of those holds a
-            # whole DMRG solve: neither stop cause can interrupt one, only refuse the next.
-            self.deadline.assert_room("this DMRG-CASSCF")
-        # The ladder's first rung from an upstream CheapCI's own spectrum, when there is
-        # one: a rung, never a verdict (see :meth:`_window_first_rung`). Without it the
-        # network's own pilot campaign supplies the estimate.
-        estimate = (self._window_first_rung() if self.window_request is not None else None)
-
-        def _round_hook(chain, index, current):
-            """The optimizer's ``callback``, extended **additively** with the round and the
-            count: a callback that ignores the two new keys is unaffected."""
-            if self.window_request is None:
-                return chain
-
-            def hook(info):
-                info["window_round"] = int(index)
-                info["n_states"] = int(current.n_roots)
-                return None if chain is None else chain(info)
-            return hook
-
-        # ⚠ The truncation weight is the tensor network's primary quality number, and without
-        # this it appeared nowhere at INFO: the sweep table is at DEBUG (one table per sweep
-        # times many macro-iterations is noise in a file that IS the output), so a production
-        # DMRG output never said how much of the state was thrown away. It rides the
-        # optimizer's additive extra_columns keyword, so the shared driver stays ignorant of
-        # what a bond dimension is. The trend matters as much as the final value -- truncation
-        # growing as the orbitals move is the signal that max_bond is too small.
-        # ⚠ It reads the *current* solver, because a windowed run optimizes each round on a
-        # sibling built at that round's count: a column bound to the solver this line was
-        # written beside would report the first round's truncation for ever.
-        live = [solver]
-        w_disc = ((out.col_sci("w_disc"),
-                   lambda: (float("nan") if live[0].last is None
-                            else float(live[0].last.max_discarded))),)
-
-        # ⚠ The event-gated driver has no ``start_iteration``: it is the sibling of the
-        # smooth one, not a mode of it, and its signature says so. A window's rounds still
-        # need ``max_iter`` to be a budget ACROSS rounds, so where the keyword is absent the
-        # budget is handed over as what is left and the result's counter is shifted back —
-        # the rounds loop reads ``n_iterations`` as a running total either way.
-        counts_from_start = "start_iteration" in inspect.signature(driver).parameters
-
-        def _optimize(coeff, current, *, round_index=1, start_iteration=None,
-                      max_iter=None):
-            # ⚠ ``start_iteration=None`` means "whatever the options already say" — a restart
-            # brings its own, and a fixed-count run must not have it reset to zero here. Only
-            # the round loop states one, because only it knows how much of the budget the
-            # rounds before it spent.
-            kwargs = dict(optimizer_options)
-            spent = int(kwargs.get("start_iteration", 0) or 0) if start_iteration is None \
-                else int(start_iteration)
-            if max_iter is not None:
-                kwargs["max_iter"] = (int(max_iter) if counts_from_start
-                                      else max(1, int(max_iter) - spent))
-            if counts_from_start and start_iteration is not None:
-                kwargs["start_iteration"] = int(start_iteration)
-            if round_index > 1:
-                # ⚠ Curvature is chart-scoped: a new count is a new energy functional, so
-                # the previous round's L-BFGS pairs are a memory of another surface.
-                kwargs.pop("optimizer_state", None)
-                kwargs.pop("history", None)
-            live[0] = current
-            if policy is not None:
-                # The checkpoint reads its state average off the solver, and each round runs
-                # a sibling; without this the file would record a solver that never solved.
-                policy.rebind(current)
-            kwargs["callback"] = _round_hook(hook, round_index, current)
-            out_ = driver(ref.factors, h_ao, np.ascontiguousarray(coeff),
-                          self.space.spaces, current, e_nuc=ref.data.e_nuc,
-                          report=self.report, n_active_elec=self.space.n_elec,
-                          extra_columns=w_disc, **kwargs)
-            if not counts_from_start and spent:
-                out_ = replace(out_, n_iterations=int(out_.n_iterations) + spent)
-            return out_
-
-        def _resolve(coeff, current, *, n_prev, where):
-            ints_at = CASIntegrals.build(ref.factors, h_ao, np.ascontiguousarray(coeff),
-                                         self.space.spaces, e_nuc=ref.data.e_nuc)
-            return current.resolve_window(ints_at, estimate=estimate, n_prev=n_prev,
-                                          where=where, report=self.report)
-
-        # ⚠ The handlers live exactly as long as the optimization; the previous dispositions
-        # come back afterwards, exception or not.
-        rounds = None
-        with stop_context(self.signals):
-            if self.window_request is None:
-                result = _optimize(orbitals, solver)
-            else:
-                from ..mcscf.rounds import optimize_rounds
-                rounds = optimize_rounds(
-                    self.window_request, solver, orbitals, resolve=_resolve,
-                    optimize=_optimize,
-                    max_iter=int(optimizer_options.get(
-                        "max_iter",
-                        inspect.signature(driver).parameters["max_iter"].default)),
-                    start_iteration=int(optimizer_options.get("start_iteration", 0) or 0),
-                    resolved=None if solver.n_roots is None else (None, solver),
-                    report=self.report)
-                solver, result = rounds.solver, rounds.orbital
-                if rounds.n_rounds > 1:
-                    # One trajectory, reported as one: the per-round counters are of the
-                    # same run, exactly as on the conventional-CI route.
-                    result = replace(
-                        result, history=list(rounds.history),
-                        n_hessian_matvec=sum(r.orbital.n_hessian_matvec
-                                             for r in rounds.rounds),
-                        n_second_order_steps=sum(r.orbital.n_second_order_steps
-                                                 for r in rounds.rounds),
-                        n_rejected=sum(r.orbital.n_rejected for r in rounds.rounds),
-                        n_solver_failures=sum(r.orbital.n_solver_failures
-                                              for r in rounds.rounds))
-
-        # The optimizer's last solve may sit at a rejected trial step; the states this stage
-        # reports must belong to the returned orbitals. One warm solve pins them there and
-        # carries the state-average boundary diagnostic the in-loop solves skip.
-        ints = CASIntegrals.build(ref.factors, h_ao, result.coeff, self.space.spaces,
-                                  e_nuc=ref.data.e_nuc)
-        # ⚠ With a window the ladder has already solved the roots the average does not use
-        # and read the gap to the first of them, so the resolution REPLACES this diagnostic
-        # rather than being added to it — a second boundary sweep would be a second
-        # definition of the witness, and on this route it costs a whole extra sweep.
-        solver.boundary_check = 0 if self.window_request is not None else BOUNDARY_MARGIN
-        solver.solve(ints)
-
-        self.active = self.space
-        self.solver = solver
-        self.orbital = result
-        self.events = getattr(result, "events", [])
-        #: The rounds a windowed run took (:class:`kuiva.mcscf.rounds.Round`); empty for a
-        #: stated count, so every consumer asks one question of either route.
-        self.rounds = [] if rounds is None else list(rounds.rounds)
-        self.window_initial = None if rounds is None else rounds.initial
-        if rounds is not None:
-            self.window = rounds.final
-            self.n_states = int(solver.n_roots)
-        # ⚠ With a window this is the ladder's own witness gap, which is what the resolution
-        # measured; without one it is the boundary sweep's local, one-sided gap. The
-        # resolution's ``witness`` field is what says which, and it is printed with it.
-        self.boundary_gap_cm = (self.window.boundary_gap_cm if rounds is not None
-                                else solver.last.boundary_gap_cm)
-        self.graph = solver.graph
-        self._energies = np.asarray(solver.last.energies, dtype=float) + ints.e_core
-        self.max_discarded = float(solver.last.max_discarded)
-        self.checkpoint_path = str(policy.path) if policy is not None else None
-        self.network_checkpoint_path = (str(solver.checkpoint.path)
-                                        if solver.checkpoint is not None else None)
-        if policy is not None and self.report:
-            policy.report(log)
-            if solver.checkpoint is not None:
-                solver.checkpoint.report(log)
-        if policy is not None and solver.checkpoint is not None \
-                and solver.checkpoint.n_written == 0:
-            # ⚠ Stated plainly, not buried: the trajectory file protects the calculation,
-            # and losing the network state costs a restart's first solve its warm start —
-            # time, not correctness.
-            out.note(log, "no network state was written (see the policy lines above): a "
-                          "restart resumes the orbital trajectory and rebuilds the "
-                          "network from scratch on its first solve")
-        if self.report:
-            out.entries(log, [
-                ("state energies [Eh]", ", ".join(out.E_FMT.format(e)
-                                                  for e in self._energies)),
-                ("largest bond dimension", solver.last.max_bond_dim),
-                # ⚠ The number that says whether any of the above is converged with respect
-                # to the network, and the one a truncated result has to be quoted with.
-                ("largest discarded weight", self.max_discarded, "",
-                 "ensemble truncation, final sweep", "{:.3e}"),
-                ("state-average boundary gap",
-                 "complete" if self.boundary_gap_cm is None
-                 else "{:.2f} cm^-1".format(self.boundary_gap_cm)),
-            ])
-
-    def _resolve_graph(self):
-        request = self.graph_request
-        if request is None or not isinstance(request, str):
-            return request
-        from ..dmrg import NetworkGraph, topology_from_mutual_information
-        info = self.upstream.mutual_information
-        if request == "mutual-information":
-            return topology_from_mutual_information(info).graph
-        # ⚠ Each name asks for exactly one ordering and gets it. An AutoCAS prefers its site
-        # partition in `dmrg_ordering()`, so "fiedler" goes to the entanglement order by name
-        # -- otherwise a user asking for one ordering would silently receive the other.
-        if request == "fiedler" and hasattr(self.upstream, "fiedler_ordering"):
-            order = self.upstream.fiedler_ordering()
-        else:
-            order = self.upstream.dmrg_ordering()
-        n = int(order.size)
-        return NetworkGraph(n, [(i, i + 1) for i in range(n - 1)],
-                            contents=[(int(m),) for m in order])
 
     # -- results ------------------------------------------------------------------------------
 
@@ -1811,23 +1148,11 @@ class CASSCF(_Stage):
 
         Spin-orbit coupling off: ``2S+1`` is the term multiplicity, read straight off. On:
         ``S`` is not conserved and the number measures how pure the spin still is. ⚠ Per
-        block and never per state (:mod:`kuiva.props.spin`). Available on **both** solver
-        routes through one implementation: the CI solver applies ``S`` to the CI vectors
-        through the excitation map, the network solver contracts the same quantities
-        through each root's own densities, and ``props`` duck-types the difference away.
-        The out-of-active-space correction is a property of the *orbitals* and is the
-        same code on both routes.
+        block and never per state (:mod:`kuiva.props.spin`). The CI solver applies ``S`` to
+        the CI vectors through the excitation map; the out-of-active-space correction is a
+        property of the *orbitals*.
         """
         self._check_ran()
-        if self.solver_kind != "ci":
-            from ..props.spin import spin_analysis as _spin_states
-            ref = self.reference_stage.reference
-            result = _spin_states(self.solver, self.coeff, self.active.spaces,
-                                  ref.data.s_ao, self._energies, tol_cm=tol_cm,
-                                  has_soc=ref.data.has_soc)
-            if report:
-                result.report(log)
-            return result
         from .api import spin_analysis as _spin
         return _spin(self.reference_stage.reference, self.outcome, tol_cm=tol_cm,
                      report=report)
@@ -1838,76 +1163,14 @@ class CASSCF(_Stage):
         ⚠ **Inference, not a computed quantity**, which is why it is its own report and
         never a column of the state table. See :func:`kuiva.interface.api.assign_states`.
         Building the moment matrices it needs on the spin-orbit route costs one transition-
-        density pass (on either solver route — the network solver contracts its transition
-        densities through the applied-string Gram); pass ``matrices=`` (from a finished
+        density pass.
+        Pass ``matrices=`` (from a finished
         :class:`PropertyDump`) to reuse one already built.
         """
         self._check_ran()
         from .api import assign_states
-        if self.solver_kind != "ci":
-            return self._assign_network(matrices=matrices, tol_cm=tol_cm, report=report)
         return assign_states(self.reference_stage.reference, self.outcome,
                              matrices=matrices, tol_cm=tol_cm, report=report)
-
-    def _assign_network(self, *, matrices, tol_cm: float, report: bool):
-        """The assignment on the network route: same evidence, network contractions.
-
-        Mirrors :func:`kuiva.interface.api.assign_states` — one spectrum, blocked once —
-        with the moment matrices built from the solver's own transition densities. The
-        run carries no non-abelian classification on this route, so no irrep column is
-        offered.
-        """
-        from ..props.assign import assign_terms
-        from ..props.multiplet import analyse_spectrum
-
-        ref = self.reference_stage.reference
-        if matrices is None and ref.data.has_soc:
-            matrices = self._network_property_matrices()
-        # One spectrum, blocked once: the blocking energies come from the matrices when
-        # there are any, so the multiplet analysis and the <S^2> blocks pair up by
-        # construction rather than by luck.
-        energies = self._energies if matrices is None else matrices.energies
-        from ..props.spin import spin_analysis as _spin_states
-        spin = _spin_states(self.solver, self.coeff, self.active.spaces,
-                            ref.data.s_ao, energies, tol_cm=tol_cm,
-                            has_soc=ref.data.has_soc)
-        multiplets = (matrices.analyse(tol_cm=tol_cm) if matrices is not None
-                      else analyse_spectrum(self._energies, tol_cm=tol_cm))
-        result = assign_terms(multiplets, spin, irreps=None)
-        if report:
-            spin.report(log)
-            result.report(log)
-        return result
-
-    def _network_property_matrices(self, comments: Sequence[str] = ()):
-        """``H`` and the moment matrices from the network's transition densities.
-
-        The same assembly as :func:`kuiva.interface.api.property_matrices`, with the
-        transition densities contracted through the network instead of the excitation
-        map. ⚠ For the assignment's evidence only — the formatted products keep their
-        routes: the property dump is the conventional-CI product, the pseudospin export
-        the network one.
-        """
-        from ..props.dump import property_matrices as _matrices
-
-        ref = self.reference_stage.reference
-        if ref.data.properties is None:
-            raise ValueError("this reference carries no angular-momentum integrals; it "
-                             "was not built by the front-end")
-        tdm = self.solver.transition_densities()
-        provenance: Dict[str, object] = {
-            "active_space": self.active.description or "explicit spinor indices",
-            "n_active_spinors": int(self.active.n_active),
-            "n_active_electrons": int(self.active.n_elec),
-            "n_states": int(self._energies.size),
-            "casscf_solver": self.solver_kind,
-        }
-        if ref.data.soc is not None:
-            provenance["hamiltonian"] = ref.data.soc.provenance()
-        provenance["basis"] = dict(ref.data.basis_meta)
-        return _matrices(self.coeff, self.active.spaces, tdm, self._energies,
-                         ref.data.properties, ref.data.s_ao, provenance=provenance,
-                         active_space=self.active.description, comments=comments)
 
     def _summary_entries(self):
         entries = [
@@ -1928,13 +1191,6 @@ class CASSCF(_Stage):
                 "none (whole space)" if gap is None else "{:.2f} cm^-1".format(gap),
                 "; AMBIGUOUS, the verdict was still moving" if self.window.ambiguous
                 else "")))
-        if self.solver_kind == "dmrg":
-            entries.append(("largest bond dimension", str(self.solver.last.max_bond_dim)))
-            # ⚠ Beside the bond dimension, never instead of it: the cap says what was
-            # allowed and this says what it cost. An energy from this solver is not quotable
-            # without it.
-            entries.append(("largest discarded weight",
-                            "{:.3e}".format(self.max_discarded)))
         # ⚠ Beside "converged: False", not instead of it: an unconverged result and the
         # reason it is unconverged are two different things a reader needs.
         if self.signals is not None and self.signals.fired:
@@ -2006,13 +1262,7 @@ class CASCI(_Stage):
     does *not* run is the state-average boundary diagnostic, which is a statement about an
     orbital *trajectory* and there is none here.
 
-    Feeds :class:`NEVPT2` and :class:`PropertyDump` exactly as a :class:`CASSCF` does — but
-    not :class:`PseudospinExport`, which consumes converged orbitals rather than states and
-    therefore belongs on the stage that produced them.
-
-    A ``solver="dmrg"`` CASSCF is a legal upstream as well — an exact CI at network-converged
-    orbitals is a real check on a truncated result — but this is the conventional CI, so its
-    determinant ceiling applies and past it the memory ledger refuses before it allocates.
+    Feeds :class:`NEVPT2` and :class:`PropertyDump` exactly as a :class:`CASSCF` does.
 
     After :meth:`run`: :attr:`energy` (state-averaged), :attr:`energies` (total state
     energies [Eh]), :attr:`coeff`, :attr:`active`, the
@@ -2030,10 +1280,11 @@ class CASCI(_Stage):
                  weights=None,
                  coeff: Optional[np.ndarray] = None,
                  solver_options: Optional[Dict[str, Any]] = None,
-                 classify: bool = True, report: bool = True) -> None:
+                 classify: bool = True, report: bool = True,
+                 allow_degenerate_cut: bool = False) -> None:
         super().__init__()
         from ..mcscf.casci import FullCISolver
-        self._finished(upstream, (Reference, CheapCI, AutoCAS, CASSCF), "CASCI")
+        self._finished(upstream, (Reference,) + _SPACE_STAGES + (CASSCF,), "CASCI")
         self.upstream = upstream
         self.reference_stage = (upstream if isinstance(upstream, Reference)
                                 else upstream.reference_stage)
@@ -2114,14 +1365,15 @@ class CASCI(_Stage):
                 avas = dict(avas, n_active_elec=n_active_elec)
             self.avas, self._orbitals = _resolve_avas(
                 self.reference_stage, upstream, avas, active=active, character=character,
-                n_active=n_active, threshold=threshold, what="CASCI")
+                n_active=n_active, threshold=threshold, what="CASCI",
+                allow_degenerate_cut=allow_degenerate_cut)
             self.space = self.avas.space
             return
         if coeff is not None:
             self._orbitals = np.ascontiguousarray(coeff)
         elif isinstance(upstream, CASSCF):
             self._orbitals = upstream.coeff
-        elif isinstance(upstream, (CheapCI, AutoCAS)):
+        elif isinstance(upstream, _SPACE_STAGES):
             self._orbitals = upstream.orbitals
         else:
             self._orbitals = None                # the reference's own guess spinors
@@ -2129,7 +1381,9 @@ class CASCI(_Stage):
             self.space = _resolve_space(self.reference_stage, active=active,
                                         character=character, n_active=n_active,
                                         n_active_elec=n_active_elec, threshold=threshold,
-                                        what="CASCI")
+                                        what="CASCI",
+                                        allow_degenerate_cut=allow_degenerate_cut,
+                                        canonical=self._orbitals is None)
         elif inherits:
             self.space = (upstream.active if isinstance(upstream, CASSCF)
                           else upstream.space)
@@ -2202,8 +1456,6 @@ class CASCI(_Stage):
             orbitals = "the AVAS-rotated reference orbitals"
         elif isinstance(self.upstream, CASSCF):
             orbitals = "the converged CASSCF orbitals"
-        elif isinstance(self.upstream, AutoCAS):
-            orbitals = "the automatically selected, pre-optimized orbitals"
         elif isinstance(self.upstream, CheapCI):
             orbitals = "the pre-optimized orbitals"
         elif self._orbitals is not None:
@@ -2245,18 +1497,7 @@ class NEVPT2(_Stage):
 
     Wraps :func:`kuiva.pt.nevpt2.sc_nevpt2`; options (``frozen_core``, ``deleted_virtual``,
     ``shift``, ``imaginary_shift``, ``fock``, ``classes``, ...) are its keywords, validated
-    eagerly. Works on **both** solver routes through the driver's engine seam: the
-    conventional-CI route supplies its stored CI vectors, a ``solver="dmrg"`` CASSCF
-    supplies its converged network through the network-backed contraction provider
-    (:mod:`kuiva.pt.network`).
-
-    ⚠ **On the network route the correction is a PARTIAL E2 — six of the eight classes.**
-    The primed single-external classes (``Sr (-1')``, ``Si (+1')``) are not served by the
-    network provider yet (the scalable route is a per-label perturber network, a separate
-    piece of work); they are skipped with a warning, :attr:`result` ``.complete`` is
-    ``False``, the report prints the total as PARTIAL, and a partial correction is not
-    comparable with another program's NEVPT2. The refusal machinery is the driver's
-    standing one, not a special case.
+    eagerly. The conventional-CI route supplies its stored CI vectors.
 
     Checkpointing and restart
     -------------------------
@@ -2294,16 +1535,15 @@ class NEVPT2(_Stage):
 
     def __init__(self, source, **options) -> None:
         super().__init__()
-        from ..pt.network import sc_nevpt2_dmrg
         from ..pt.nevpt2 import sc_nevpt2
+        drivers = [sc_nevpt2]
         #: The stage whose orbitals and states are being corrected -- a CASSCF or a CASCI.
         self.states_stage = self._finished(source, (CASSCF, CASCI), "NEVPT2")
         self.reference_stage = source.reference_stage
         #: Set by :meth:`from_checkpoint`; ``None`` on an ordinary stage. Popped before the
         #: option check, because it is this class's own marker and not one of the driver's.
         self._materialize = options.pop("_materialize", None)
-        _check_options(options, _allowed_options(sc_nevpt2, sc_nevpt2_dmrg,
-                                                 exclude=self._EXCLUDE),
+        _check_options(options, _allowed_options(*drivers, exclude=self._EXCLUDE),
                        "NEVPT2")
         if "classes" in options and options["classes"] is not None:
             from ..pt.classes import excitation_class
@@ -2364,23 +1604,14 @@ class NEVPT2(_Stage):
         raise_if_pending("this NEVPT2")
         ref = self.reference_stage.reference
         cas = self.states_stage
-        if cas.solver_kind == "dmrg":
-            from ..pt.network import sc_nevpt2_dmrg
-            # energies default to the finishing solve's spectrum at the converged
-            # orbitals, which is exactly what the driver's state-averaging gate needs.
-            self.result = sc_nevpt2_dmrg(ref.factors, ref.h_one_electron(), cas.coeff,
-                                         cas.active.spaces, cas.solver,
-                                         cas.active.n_elec, e_nuc=ref.data.e_nuc,
-                                         **self.options)
-        else:
-            # One path for both conventional-CI stages: a CASSCF and a CASCI differ in where
-            # their orbitals came from, and the perturbation consumes only the orbitals, the
-            # active space and the CI vectors -- which they carry under the same names.
-            from ..pt.nevpt2 import sc_nevpt2
-            self.result = sc_nevpt2(ref.factors, ref.h_one_electron(), cas.coeff,
-                                    cas.active.spaces, cas.ci.vectors, cas.active.n_elec,
-                                    energies=cas.ci.energies, e_nuc=ref.data.e_nuc,
-                                    **self.options)
+        # One path for both conventional-CI stages: a CASSCF and a CASCI differ in where
+        # their orbitals came from, and the perturbation consumes only the orbitals, the
+        # active space and the CI vectors -- which they carry under the same names.
+        from ..pt.nevpt2 import sc_nevpt2
+        self.result = sc_nevpt2(ref.factors, ref.h_one_electron(), cas.coeff,
+                                cas.active.spaces, cas.ci.vectors, cas.active.n_elec,
+                                energies=cas.ci.energies, e_nuc=ref.data.e_nuc,
+                                **self.options)
         self._publish()
 
     def _publish(self) -> None:
@@ -2405,7 +1636,7 @@ class NEVPT2(_Stage):
         ]
 
 
-# --- 7. the two formatted products -----------------------------------------------------------
+# --- 7. the formatted products ---------------------------------------------------------------
 
 class PropertyDump(_Stage):
     """The property-matrix file: ``H``, ``mu_x, mu_y, mu_z`` and ``d_x, d_y, d_z`` in the SOC
@@ -2416,12 +1647,6 @@ class PropertyDump(_Stage):
     state's dipole moment and its off-diagonal elements are transition dipoles. ⚠ Kuiva writes
     the operator and its invariants; oscillator strengths and radiative rates are the external
     property code's job, as the crystal-field analysis is.
-
-    ⚠ **The hyperfine field operators are written whenever the reference ingested them**
-    (``hyperfine=`` on :class:`ScalarSCF`), with a ``[NUCLEI]`` table, and there is no second
-    switch here: naming the nuclei is the request. The same boundary holds — what the file
-    carries is the isotope-independent operator ``T_{k,u}``, and the A tensor, the spin
-    Hamiltonian and the nuclear-spin algebra belong to the external code.
 
     ``source`` is a finished ``solver="ci"`` :class:`CASSCF` or :class:`CASCI` — or a
     finished :class:`NEVPT2` on either, in which case the corrected energies replace the
@@ -2442,11 +1667,6 @@ class PropertyDump(_Stage):
         #: The stage that produced the states -- a CASSCF or a CASCI, reached through the
         #: NEVPT2 when the energies are corrected ones.
         self.states_stage = (source.states_stage if isinstance(source, NEVPT2) else source)
-        if self.states_stage.solver_kind != "ci":
-            raise ValueError(
-                "the property dump needs the transition densities of the conventional-CI "
-                "solver; the tensor-network route to properties is the pseudospin export "
-                "(PseudospinExport)")
         data = self.states_stage.reference_stage.reference.data
         if data.properties is None:
             raise ValueError("this reference carries no angular-momentum integrals; it was "
@@ -2490,241 +1710,4 @@ class PropertyDump(_Stage):
              if isinstance(self.source, NEVPT2)
              else type(self.states_stage).__name__),
         ]
-        if self.matrices.has_hyperfine:
-            entries.append(("hyperfine nuclei",
-                            ", ".join(self.matrices.hyperfine_labels)))
         return entries
-
-
-class PseudospinExport(_Stage):
-    """The pseudospin export: local multiplets, ``H_eff`` and moments, the OuluSpin file.
-
-    The tensor-network property route (a sibling of :class:`PropertyDump`, which needs the
-    conventional CI): at the converged CASSCF orbitals the active-space Hamiltonian and the
-    three magnetic-moment components are contracted onto a local-multiplet model space by
-    the ensemble loop of :func:`kuiva.dmrg.manifold.solve_manifold`, the model is assigned
-    pseudospin labels, and the formatted file is written. Works from either CASSCF solver —
-    the manifold loop re-solves the network from the integrals either way (warm topology
-    from a DMRG run when available).
-
-    ⚠ **The hyperfine field operators are written whenever the reference ingested them**
-    (``hyperfine=`` on :class:`ScalarSCF`), with a ``[NUCLEI]`` table, exactly as
-    :class:`PropertyDump` writes them and under the same block names — naming the nuclei is
-    the request and there is no second switch here. There are deliberately **no
-    site-projected** ``T`` matrices beside the site-projected moments — OuluSpin consumes
-    none, and a nucleus feels every electronic site — so the manifold loop is told to skip
-    that reduction for them, which costs one model-space contraction per nucleus per site and
-    (the site spaces being charge pure) loses no information.
-
-    ⚠ **This one takes a CASSCF and not a :class:`CASCI`**, unlike :class:`PropertyDump`:
-    what it consumes is the converged *orbitals*, not the states — the model space is
-    re-solved from the integrals those orbitals define — so it belongs on the stage that
-    optimized them, and a CASCI's orbitals are always some other stage's.
-
-    ``sites`` partitions the **active spinors** (by position in the active list) into the
-    local multiplet sites; ``None`` uses the structure discovered from the converged state's
-    entanglement. ``rule``/``dims`` choose each site's multiplet space (``rule="dimension"``
-    with ``dims=2`` is "the ground Kramers doublet per site"). Further loop knobs
-    (``n_roots``, ``max_roots``, ``max_outer``, ...) pass through ``manifold_options``.
-
-    After :meth:`run`: :attr:`model` (:class:`~kuiva.props.pseudospin.PseudospinModel`),
-    :attr:`g_values` (per site), :attr:`path`. Validation of the file goes through
-    phase-invariant reductions only.
-    """
-
-    def __init__(self, casscf: CASSCF, path, *, sites=None, rule: str = "gap", dims=None,
-                 max_bond: Optional[int] = None, axes=None, common_axis=None,
-                 rotate_frame: bool = False, g_electron: Optional[float] = None,
-                 title: str = "", comments: Sequence[str] = (), seed: int = 0,
-                 manifold_options: Optional[Dict[str, Any]] = None,
-                 report: bool = True) -> None:
-        super().__init__()
-        from ..dmrg.manifold import solve_manifold
-        self.casscf = self._finished(casscf, CASSCF, "PseudospinExport")
-        data = casscf.reference_stage.reference.data
-        if data.properties is None:
-            raise ValueError("this reference carries no angular-momentum integrals; it was "
-                             "not built by the front-end")
-        n_active = casscf.active.n_active
-        self.sites = None
-        if sites is not None:
-            groups = [tuple(int(m) for m in group) for group in sites]
-            flat = [m for group in groups for m in group]
-            if sorted(flat) != list(range(n_active)):
-                raise ValueError(
-                    "sites must partition the {} active spinor positions 0..{} exactly; "
-                    "got {}".format(n_active, n_active - 1, groups))
-            self.sites = groups
-        self.manifold_options = dict(manifold_options or {})
-        _check_options(self.manifold_options,
-                       _allowed_options(solve_manifold,
-                                        exclude=("terms", "graph", "n_elec", "bases",
-                                                 "sites", "rule", "dims", "operators",
-                                                 "site_local", "max_bond", "rng")),
-                       "PseudospinExport manifold_options")
-        self.rule, self.dims, self.max_bond = rule, dims, max_bond
-        self.axes, self.common_axis, self.rotate_frame = axes, common_axis, rotate_frame
-        self.g_electron = g_electron
-        self.path = Path(path)
-        self.title, self.comments = str(title), tuple(comments)
-        self.seed, self.report = int(seed), bool(report)
-
-    def _execute(self) -> None:
-        from ..dmrg import NetworkGraph, hamiltonian_product_terms
-        from ..dmrg.manifold import solve_manifold
-        from ..dmrg.ttno import one_electron_product_terms
-        from ..mcscf.orbopt import CASIntegrals
-        from ..props.dump import (hyperfine_active_blocks, hyperfine_table, inactive_moment,
-                                  spinor_operator, spinor_operators)
-        from ..props.multiplet import G_ELECTRON
-        from ..props.pseudospin import pseudospin_from_model, write_pseudospin
-        from ..spinor.expand import spin_operator
-
-        raise_if_pending("this pseudospin export")
-        cas = self.casscf
-        ref = cas.reference_stage.reference
-        spaces = cas.active.spaces
-        g_e = G_ELECTRON if self.g_electron is None else float(self.g_electron)
-
-        ints = CASIntegrals.build(ref.factors, ref.h_one_electron(), cas.coeff, spaces,
-                                  e_nuc=ref.data.e_nuc)
-        terms = hamiltonian_product_terms(ints.h_active_effective(), ints.active_eri())
-
-        # mu = -(L + g_e S) over the active spinors; the inactive trace — exactly zero for a
-        # Kramers-paired inactive set, warned about otherwise — is added to the total
-        # operators after the contraction (a scalar cannot be attributed to one site).
-        l_mo, s_mo = spinor_operators(cas.coeff, ref.data.properties.two_component(),
-                                      spin_operator(ref.data.s_ao))
-        ix = np.ix_(spaces.active, spaces.active)
-        names = ("mu_x", "mu_y", "mu_z")
-        moment_ao = ref.data.properties.moment_operator()
-        if moment_ao is None:
-            mu_act = -(np.stack([lk[ix] for lk in l_mo])
-                       + g_e * np.stack([sk[ix] for sk in s_mo]))
-            mu_inactive = -(inactive_moment(l_mo, spaces.inactive, name="L")
-                            + g_e * inactive_moment(s_mo, spaces.inactive, name="S"))
-        else:
-            # ⚠ The picture-changed moment does not separate into an L part and an S part, so
-            # mu is built from the transformed (L + 2S) plus the (g_e - 2) anomaly. This branch
-            # must stay in step with the one in kuiva.props.dump.property_matrices — the two
-            # are held together by a test that runs both routes on one reference, not by
-            # structure, because the branch above is kept byte-identical on purpose.
-            m_mo = spinor_operator(cas.coeff, moment_ao)
-            anomaly_ao = ref.data.properties.anomaly_spin()
-            a_mo = s_mo if anomaly_ao is None else spinor_operator(cas.coeff, anomaly_ao)
-            mu_act = -(np.stack([mk[ix] for mk in m_mo])
-                       + (g_e - 2.0) * np.stack([ak[ix] for ak in a_mo]))
-            mu_inactive = -(inactive_moment(m_mo, spaces.inactive, name="L+2S")
-                            + (g_e - 2.0) * inactive_moment(a_mo, spaces.inactive, name="S"))
-        operators = {name: one_electron_product_terms(np.ascontiguousarray(mu_act[k]))
-                     for k, name in enumerate(names)}
-
-        # The hyperfine field, once per selected nucleus, through the *same* active-block and
-        # inactive-trace step the CI route takes (kuiva.props.dump.hyperfine_active_blocks),
-        # so the two routes cannot drift in what they call T.
-        properties = ref.data.properties
-        hyperfine_names: Dict[str, Tuple[str, ...]] = {}
-        hyperfine_inactive: Dict[str, np.ndarray] = {}
-        hf_nuclei: Tuple[Dict[str, Any], ...] = ()
-        hf_record: Dict[str, Any] = {}
-        if getattr(properties, "has_hyperfine", False):
-            integrals = properties.hyperfine_integrals()
-            for label, t_act, trace in hyperfine_active_blocks(
-                    cas.coeff, integrals, spaces.active, spaces.inactive):
-                triple = tuple("T_{}_{}".format(label, a) for a in "xyz")
-                for k, name in enumerate(triple):
-                    operators[name] = one_electron_product_terms(
-                        np.ascontiguousarray(t_act[k]))
-                hyperfine_names[label] = triple
-                hyperfine_inactive[label] = trace
-            hf_nuclei, hf_record = hyperfine_table(integrals)
-
-        graph = getattr(cas, "graph", None)
-        if graph is None:
-            graph = NetworkGraph.path(cas.active.n_active)
-        node_sites = (None if self.sites is None
-                      else [_nodes_of_modes(graph, group) for group in self.sites])
-        if cas.solver_kind == "dmrg":
-            self.manifold_options.setdefault("max_sweeps", cas.solver.max_sweeps)
-        max_bond = self.max_bond
-        if max_bond is None and cas.solver_kind == "dmrg":
-            max_bond = cas.solver.max_bond
-        manifold = solve_manifold(terms, graph, cas.active.n_elec, sites=node_sites,
-                                  rule=self.rule, dims=self.dims, operators=operators,
-                                  # Only the moments are reduced per site: nothing consumes a
-                                  # site-projected T, and the reduction is one further
-                                  # model-space contraction per nucleus per site. It loses no
-                                  # information here -- on charge-pure site spaces the
-                                  # per-site parts of a one-electron operator sum back to the
-                                  # whole -- and the pseudospin assignment refuses a
-                                  # charge-mixed site anyway.
-                                  site_local=names,
-                                  max_bond=max_bond, rng=np.random.default_rng(self.seed),
-                                  **self.manifold_options)
-        model = manifold.model
-        eye = np.eye(model.model_dim)
-        for k, name in enumerate(names):
-            model.operators[name] = model.operators[name] + mu_inactive[k] * eye
-        # The inactive share of T is exactly zero for a Kramers-paired inactive set and is
-        # added as computed rather than assumed away, exactly as the moment's is.
-        for label, triple in hyperfine_names.items():
-            for k, name in enumerate(triple):
-                model.operators[name] = (model.operators[name]
-                                         + hyperfine_inactive[label][k] * eye)
-
-        provenance: Dict[str, object] = {
-            "active_space": cas.active.description or "explicit spinor indices",
-            "n_active_spinors": int(cas.active.n_active),
-            "n_active_electrons": int(cas.active.n_elec),
-            "casscf_solver": cas.solver_kind,
-            "properties": ref.data.properties.provenance(),
-            "basis": dict(ref.data.basis_meta),
-        }
-        if ref.data.soc is not None:
-            provenance["hamiltonian"] = ref.data.soc.provenance()
-
-        self.model = pseudospin_from_model(model, axes=self.axes,
-                                           common_axis=self.common_axis,
-                                           rotate_frame=self.rotate_frame,
-                                           energy_shift=float(ints.e_core),
-                                           hyperfine=hyperfine_names or None,
-                                           hyperfine_nuclei=hf_nuclei,
-                                           hyperfine_record=hf_record,
-                                           provenance=provenance, comments=self.comments)
-        if self.report:
-            self.model.report(log)
-        self.g_values = tuple(site.g_values for site in self.model.sites)
-        write_pseudospin(self.path, self.model, title=self.title)
-
-    def _summary_entries(self):
-        entries = [
-            ("file", str(self.path)),
-            ("sites", " x ".join(str(d) for d in self.model.dims)),
-            ("g values", "; ".join(
-                " ".join("{:.4f}".format(g) for g in site) for site in self.g_values)),
-        ]
-        if self.model.has_hyperfine:
-            entries.append(("hyperfine nuclei",
-                            ", ".join(self.model.hyperfine_labels)))
-            entries.append(("electron-nuclear product dimension",
-                            "{} (reported; this program does not form it)"
-                            .format(self.model.product_dim())))
-        return entries
-
-
-def _nodes_of_modes(graph, modes: Sequence[int]) -> Tuple[int, ...]:
-    """The network nodes carrying exactly ``modes``; a straddling node is refused."""
-    wanted = set(int(m) for m in modes)
-    nodes = [u for u, held in enumerate(graph.contents) if wanted & set(held)]
-    covered = set()
-    for u in nodes:
-        held = set(graph.contents[u])
-        if not held <= wanted:
-            raise ValueError(
-                "network node {} carries modes {} and the requested site only {}: a site "
-                "boundary cannot cut through a node. Regroup the site, or give a graph "
-                "whose nodes respect it".format(u, sorted(held), sorted(wanted)))
-        covered |= held
-    if covered != wanted:
-        raise ValueError("modes {} are on no network node".format(sorted(wanted - covered)))
-    return tuple(nodes)

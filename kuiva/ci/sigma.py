@@ -374,7 +374,7 @@ class SigmaOperator:
                                 "the Kramers-restricted CI mode does NOT help here: it "
                                 "halves the Davidson subspace, not this workspace, which is "
                                 "gathered over the whole determinant space in either mode",
-                                "above the conventional-CI ceiling, use DMRG"])
+                                ])
         self.f_buf = np.empty((self.ndet, n * n), dtype=np.complex128)
         self.tile_buf = np.empty((min(self.ndet, GEMM_TILE_ROWS), n * n),
                                  dtype=np.complex128)

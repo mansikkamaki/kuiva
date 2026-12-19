@@ -11,7 +11,7 @@ projects linear dependence out of the four-component metric and PySCF does not. 
 difference is the same size as the effect being measured, so comparing DLU against PySCF would
 confound the two. ``partition="single"`` is the exact transformation through identical code.
 
-Four measurements, in increasing distance from a matrix norm:
+The measurements, in increasing distance from a matrix norm:
 
 1. **Operator norms** — ``max |h_DLU - h_exact| / max |h|``, split into the spin-free and
    spin-orbit parts, plus ``max |X|`` per fragment and the off-diagonal weight of the
@@ -58,6 +58,7 @@ WALL_BUDGET_S = 9 * 60
 #: Systems, cheapest first, so a killed run still yields the cheap ones. Geometries come from
 #: the single source of truth so that a Tier-1/Tier-2 counterpart exists for each.
 KEYS = ("tlh", "ticl3", "cecl3", "ti2cl6")
+
 
 
 def _system(key):
@@ -192,6 +193,8 @@ def measure_system(key, verbose=True, memory_gb=8.0):
                   shifts["dlu_diagonal"]["first_order_energy_eh"],
                   record["speedup_cpu_dlu_vs_exact"]), flush=True)
     return record
+
+
 
 
 def _scalar_density(data, nao):

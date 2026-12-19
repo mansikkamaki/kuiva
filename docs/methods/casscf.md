@@ -1,11 +1,10 @@
 # The CASSCF orbital optimization
 
-One shared, state-averaged orbital optimizer, consumed identically by the cheap CI, the
-conventional-CI CASSCF and the DMRG-CASSCF: **reduced density matrices in, orbital rotation
-out**, with the CI method entering only as a callback returning
-$`(E, \gamma, \Gamma)`$ at the current integrals. Nothing in the optimizer knows whether the
-RDMs came from a determinant list, a full CI or a tensor network — that contract is what
-lets every solver plug in unchanged, and it is never bypassed. Options are on
+One shared, state-averaged orbital optimizer, consumed identically by every CI solver:
+**reduced density matrices in, orbital rotation out**, with the CI method entering only as a
+callback returning $`(E, \gamma, \Gamma)`$ at the current integrals. Nothing in the
+optimizer knows whether the RDMs came from a determinant list or a full CI — that contract
+is what lets every solver plug in unchanged, and it is never bypassed. Options are on
 [`CASSCF`](../reference/stages/CASSCF.md); the state-average design questions are in
 [workflows](../guide/workflows.md#designing-a-state-average).
 
@@ -78,8 +77,8 @@ and the accept/reject logic; they differ only in the curvature model:
   difference.
 - **`"auto"`** (default) — start cheap, escalate when the **gradient trajectory** shows the
   cheap step is going nowhere. The robust choice, not the cheapest; ⚠ it is the *orbital
-  problem* that decides the mode, never the CI cost — a heavy element, a large state
-  average or a DMRG solver wants `"second-order"` explicitly, and that is a caller decision
+  problem* that decides the mode, never the CI cost — a heavy element or a large state
+  average wants `"second-order"` explicitly, and that is a caller decision
   deliberately not inferred.
 
 ⚠ **The scheme is two-step, and the wall is real**: the orbital–CI coupling is not in the
@@ -87,7 +86,7 @@ Hessian, so the asymptotic rate is linear rather than quadratic — demonstrated
 freezing the RDMs (the same optimizer then converges to $`|g| = 10^{-8}`$) versus re-solving
 the CI each macro-iteration (it settles at $`\sim 6 \times 10^{-4}`$; that gap *is* the
 neglected coupling). Including the coupling would break the callback contract that lets a
-truncated CI, a full CI and a DMRG plug in identically, and is deliberately not done.
+truncated CI and a full CI plug in identically, and is deliberately not done.
 Convergence therefore requires **both** $`|g|`$ below `conv_grad` and a converged energy,
 because a truncated CI can stall the energy while the orbitals still move.
 
@@ -218,7 +217,7 @@ E_k - E_0 \gt \Delta \qquad\text{and}\qquad E_k - E_{k-1} \gt g ,
 ```
 
 the cutoff $`\Delta`$ and the manifold gap $`g`$ (default 50 cm⁻¹) converted to hartree once,
-from the CODATA 2018 table [[197]](../references.md#r197). The second condition is what keeps
+from the CODATA 2018 table [[184]](../references.md#r184). The second condition is what keeps
 the cutoff from cutting *inside* a manifold: a state above the cutoff whose predecessor lies
 within $`g`$ of it belongs to that predecessor's cluster and is taken too, and so on until a
 gap wider than $`g`$ — consecutive-gap chaining, the way every other grouping in Kuiva
@@ -236,19 +235,18 @@ clean cut *does* occur.
 
 The count is found by a **ladder**. A solver is asked for the lowest $`n`$ roots, the rule
 reads its verdict, and while every solved root is still inside the window the count is grown
-(doubling on the CI routes) and the solver asked again, warm-started from the previous rung.
+(doubled) and the solver asked again, warm-started from the previous rung.
 ⚠ **Every rung asks the eigensolver for generic starting vectors in front of that warm
 start**: a rung supplies fewer converged vectors than the roots it wants, and a Krylov method
 cannot leave the invariant subspaces its starting vectors lie in, so the new roots would
 otherwise be seeded from a biased set alone — the Rayleigh–Ritz argument that makes the
 witness trustworthy is an argument about a subspace with a component on *every* eigenvector
-[[196]](../references.md#r196)[[192]](../references.md#r192). The first rung comes from
+[[215]](../references.md#r215)[[192]](../references.md#r192). The first rung comes from
 `initial=` if given, otherwise from an upstream [`CheapCI`](../reference/stages/CheapCI.md)'s
 own spectrum — a rung, never a verdict, because that spectrum is qualitative by construction
-— otherwise from a default of 8 (on the tensor-network route, from a pilot campaign:
-[dmrg](dmrg.md#resolving-a-state-count-on-the-network)). The rungs, what each one cost and the
-two states either side of the cut are printed, so a resolved count is reproducible from the
-output.
+— otherwise from a default of 8.
+The rungs, what each one cost and the two states either side of the cut are printed, so a
+resolved count is reproducible from the output.
 
 ⚠ **The count is resolved at fixed orbitals and held for a whole orbital optimization; it
 may change only between rounds.** The optimizer never sees a window. A round resolves at the
@@ -257,7 +255,7 @@ the converged orbitals; if the verdict has not moved the run is over, and a wind
 resolves to $`n`$ on its first round and stays there reproduces the `n_states=n` run step for
 step. Re-resolving *inside* the optimizer was rejected for a structural reason rather than a
 practical one: a count change is not a variational adoption — a larger average is higher by
-construction — so the adaptive-solver machinery above cannot govern it, and the quadratic
+construction — so the adaptive-solver machinery below cannot govern it, and the quadratic
 model, the accept/reject test, the curvature memory and the convergence test would all be
 trusted across a change of energy functional. Between rounds, curvature is discarded for the
 same reason an adoption discards it.
@@ -281,7 +279,7 @@ different count is ([clusters](../guide/clusters.md#restarting)).
 ## Adaptive solvers: the optimizer owns the space
 
 A solver that re-chooses its internal space per set of integrals — a selected CI
-re-selecting determinants, a DMRG re-distributing bond dimensions — makes $`E(\kappa)`$ not
+re-selecting determinants, for instance — makes $`E(\kappa)`$ not
 one surface but a **family** indexed by that space, and every mechanism above then
 misfires: the quadratic model is trusted across a hop, accept/reject reads a hop as a
 failed step, curvature memory mixes surfaces. The remedy is a four-method protocol —
@@ -300,6 +298,7 @@ everything rests on), `propose` a fresh space (evaluated, **not** adopted), `ado
   the two-step wall.
 
 The full CI satisfies the protocol trivially (`propose` returns nothing), so the plain
-smooth-surface driver runs it; the DMRG solver is the real adaptive client
-([dmrg](dmrg.md)). Checkpointing, deadlines and restart semantics are shared machinery:
+smooth-surface driver runs it; the cheap CI's selected solver is a real adaptive client
+([active-spaces](active-spaces.md)).
+Checkpointing, deadlines and restart semantics are shared machinery:
 [clusters](../guide/clusters.md).

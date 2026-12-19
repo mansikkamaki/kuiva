@@ -317,11 +317,7 @@ def reference_channel_weights(entry, local_l) -> np.ndarray:
     ``local_l`` is the ``ao_l`` column of the atom's own AO block. The metric is the free
     atom's overlap, recovered from the orbitals themselves (:func:`_atom_overlap`).
 
-    Two consumers, deliberately one implementation: :func:`_reference_columns` picks the
-    columns of a target ``l`` here, and :mod:`kuiva.autocas.centres` reads the reference
-    state's **electron count per channel** off the same weights — an atom is a magnetic
-    centre only if its own reference has an open shell of the target ``l``, and that is a
-    statement about this solution, not about the label it was given.
+    :func:`_reference_columns` picks the columns of a target ``l`` here.
     """
     c = np.real(np.asarray(entry.c))
     local_l = np.asarray(local_l, dtype=int)
@@ -512,12 +508,50 @@ def _separate_degenerate_shells(w: np.ndarray, v: np.ndarray, weighted: np.ndarr
     return v
 
 
+def _refuse_split_projection_groups(eigenvalues: np.ndarray, pair_occ: np.ndarray,
+                                    keep: np.ndarray, mode: str) -> None:
+    """Refuse an AVAS cut that falls inside a degenerate group of the projection spectrum.
+
+    ⚠ **The same rule as every other active-space selection**
+    (:func:`kuiva.mcscf.casci.check_whole_groups`), stated on the spectrum AVAS cuts: inside
+    a group of equal occupation, pairs of equal projection are an arbitrary basis of their
+    span (the eigensolver's choice, fixed by roundoff), so a count or threshold that keeps
+    some of them keeps a different subspace from run to run. Groups are formed per occupation
+    block, because AVAS never mixes blocks. The stable column-index tie-break of the count
+    form makes the *indices* deterministic, not the orbitals behind them.
+    """
+    from ..util.degeneracy import split_groups
+    from .casci import DegenerateCutError
+
+    part = np.zeros(eigenvalues.size, dtype=int)
+    part[np.asarray(keep, dtype=int)] = 1
+    rounded = np.round(pair_occ, 8)
+    found = []
+    for value in sorted(set(rounded.tolist()), reverse=True):
+        block = np.nonzero(rounded == value)[0]
+        for group, labels in split_groups(eigenvalues[block], part[block]):
+            members = block[group]
+            found.append("pairs {} (projection {:.6f}, occupation {:g}): {} kept, {} dropped"
+                         .format(members.tolist(), float(eigenvalues[members[0]]), value,
+                                 int(np.count_nonzero(labels == 1)),
+                                 int(np.count_nonzero(labels == 0))))
+    if found:
+        raise DegenerateCutError(
+            "the AVAS {} cut splits {} degenerate group{} of the projection spectrum: {}. "
+            "Those pairs project equally and are an arbitrary basis of their span, so the "
+            "selection would be a different active space from run to run (the thread count "
+            "among other things decides it). State a count or threshold at the group's "
+            "boundary, or pass allow_degenerate_cut=True if the cut is intended"
+            .format("count" if mode == "count" else "threshold", len(found),
+                    "" if len(found) == 1 else "s", "; ".join(found)))
+
+
 def avas_projection(coeff_ao: np.ndarray, s_ao: np.ndarray, layout, reference, *,
                     atom=None, l=None, occupation: np.ndarray, n_shells: int = 1,
                     threshold: Optional[float] = None,
                     n_pairs: Optional[int] = None,
                     max_pairs: Optional[int] = None,
-                    shells=None):
+                    shells=None, allow_degenerate_cut: bool = False):
     """The AVAS rotation and selection **without** an active space: ``space`` is ``None``.
 
     Everything :func:`avas` does except the last step, and it exists for the one caller that
@@ -527,8 +561,8 @@ def avas_projection(coeff_ao: np.ndarray, s_ao: np.ndarray, layout, reference, *
     its single valence electron in a Ce **5d** orbital, so every Ce 4f pair is empty and the
     f-shell selection is a perfectly correct set of seven empty pairs -- whose electron count
     is 1 and comes from the ion, not from the orbitals. Which electron count an empty shell
-    gets is a physical decision (:mod:`kuiva.autocas.candidates`), not an arithmetic one, and
-    this is the seam that lets the decision live where it is made.
+    gets is a physical decision, not an arithmetic one, and this is the seam that lets the
+    decision live where it is made.
 
     Every other caller wants :func:`avas`, whose parameters and traps are documented there.
     """
@@ -648,6 +682,8 @@ def avas_projection(coeff_ao: np.ndarray, s_ao: np.ndarray, layout, reference, *
                     "usually means an occupation group was ordered the wrong way",
                     keep.tolist())
     dropped = np.setdiff1d(np.arange(npair), keep)
+    if not allow_degenerate_cut:
+        _refuse_split_projection_groups(eigenvalues, pair_occ, keep, mode)
     gap = (float(eigenvalues[keep].min() - eigenvalues[dropped].max())
            if dropped.size else float("nan"))
     if np.isfinite(gap) and gap < 0.05:
@@ -689,7 +725,7 @@ def avas(coeff_ao: np.ndarray, s_ao: np.ndarray, layout, reference, n_elec_total
          n_pairs: Optional[int] = None,
          n_active_elec: Optional[int] = None,
          max_pairs: Optional[int] = None,
-         shells=None):
+         shells=None, allow_degenerate_cut: bool = False):
     """Rotate ``coeff_ao`` onto atomic valence orbitals and select an active space.
 
     Parameters
@@ -753,7 +789,7 @@ def avas(coeff_ao: np.ndarray, s_ao: np.ndarray, layout, reference, n_elec_total
     result = avas_projection(coeff_ao, s_ao, layout, reference, atom=atom, l=l,
                              occupation=occupation, n_shells=n_shells,
                              threshold=threshold, n_pairs=n_pairs, max_pairs=max_pairs,
-                             shells=shells)
+                             shells=shells, allow_degenerate_cut=allow_degenerate_cut)
     columns = np.concatenate([[2 * int(g), 2 * int(g) + 1]
                               for g in np.asarray(result.selected, dtype=int)])
     space = active_space(columns, int(np.shape(result.coeff)[1]), n_elec_total,

@@ -5,7 +5,7 @@ Why this exists
 :func:`kuiva.mcscf.orbopt.optimize_orbitals` assumes ``E(kappa)`` is **one** smooth surface,
 and every piece of machinery in it — the quadratic model, the accept/reject test, the L-BFGS
 curvature pairs, the convergence test — is only meaningful under that assumption. A CI that
-re-selects its determinant space, or (later) a DMRG that re-distributes its bond dimensions,
+re-selects its determinant space
 does not provide one: the objective is a *family* of smooth surfaces indexed by the solver's
 internal space, and the trajectory hops between them. Measured on a Ti(2+) CAS(10,18) proxy,
 the hops in the convergence tail are a **single determinant** out of 2000 moving the
@@ -15,7 +15,7 @@ stalls, three orders of magnitude above where it should converge.
 This module defines the interface that lets the optimizer take ownership of those hops
 instead of suffering them. It contains **no algorithm**: the controller is
 :mod:`kuiva.mcscf.events`, the cheap-CI implementation is
-:class:`kuiva.mcscf.preopt.CheapCISolver`, and a DMRG one will be its own class.
+:class:`kuiva.mcscf.preopt.CheapCISolver`, and any other adaptive solver is its own class.
 
 The contract
 ------------

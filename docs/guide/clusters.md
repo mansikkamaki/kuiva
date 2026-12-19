@@ -32,7 +32,7 @@ source /path/to/kuiva/setup.sh || exit 1         # after the exports, and fatal 
 python calculation.py
 ```
 
-Two things about the order of those lines, then three about their content:
+Two things about the order of those lines come first; the rest are about their content:
 
 - ⚠ **Activate the environment before sourcing `setup.sh`.** `setup.sh` checks the
   interpreter it finds on `PATH`; it does not activate anything. A batch shell starts clean
@@ -45,7 +45,6 @@ Two things about the order of those lines, then three about their content:
   the job if it fails. A batch shell has no terminal, so `setup.sh` cannot ask for either
   setting: it refuses when neither the environment nor a `defaults.conf` supplies them — and
   a sourced script that fails does not end the job by itself, hence `|| exit 1`.
-
 - **`KUIVA_MEMORY_GB` is what Kuiva may commit to its own arrays, not the allocation.** The
   PySCF SCF allocates outside Kuiva's ledger and is reported as `external`, so a limit equal
   to `--mem` gets the job OOM-killed by the scheduler while Kuiva's own accounting is clean.
@@ -54,10 +53,6 @@ Two things about the order of those lines, then three about their content:
   lanthanide — are paid once per project, not once per job. The cache is keyed on
   `(element, basis, configuration, interaction, nuclear model)`, so it is never silently
   reused for a different Hamiltonian.
-- **The tensor-network solver wants a small thread width.** A DMRG sweep takes the same wall
-  time on 1 and on 8 BLAS threads while spending several times the CPU on spin-wait, so give
-  a network-heavy job fewer threads than a dense CASSCF and read its CPU-second figures
-  accordingly.
 
 ## Checkpointing
 
@@ -75,10 +70,7 @@ came from, so without the fingerprint a restart on the wrong file converges to a
 number.
 
 Four-index integrals are never stored, nor are transition densities: a restart regenerates
-them, which is cheap because the expensive atomic solves have their own persistent cache. A
-DMRG-CASSCF writes a second, sibling file (`*.network.h5`) with the network state, rolling
-at the end of each completed sweep under the same cadence knobs; losing it costs a cold
-first solve on restart — time, never correctness.
+them, which is cheap because the expensive atomic solves have their own persistent cache.
 
 **The adaptive budget** (`checkpoint_budget_gb`, `checkpoint_min_interval_seconds`,
 `checkpoint_cost_fraction` — in `defaults.conf` or per stage via `checkpoint_options=`)
@@ -151,7 +143,7 @@ cas = kuiva.CASSCF(ref, checkpoint="run.h5", deadline="slurm", **space).run()
   would be sixty *seconds* here, and a factor of sixty in a deadline is what ends an
   allocation with nothing written. Write `60`, or `"60m"`.
 - ⚠ **The granularity is one macro-iteration.** The run stops between them and nowhere else:
-  a CI solve, a DMRG solve and an NEVPT2 excitation class cannot be interrupted, and if one
+  a CI solve and an NEVPT2 excitation class cannot be interrupted, and if one
   macro-iteration outlives the allocation, no deadline can help. A run that has less than
   the margin left when it starts is refused rather than started. Without `checkpoint=` a
   deadline still stops the run cleanly, and says plainly that nothing was saved.
@@ -193,7 +185,7 @@ Four things about `signals=` are deliberate:
   in it. `SIGINT` is not in the default set for the same reason — Ctrl-C is expected to
   interrupt *now*, not at the end of a macro-iteration.
 - ⚠ **The request outlives the stage that caught it.** A signal is delivered to the process,
-  so an `NEVPT2`, `CASCI` or `PseudospinExport` started afterwards raises
+  so an `NEVPT2` or `CASCI` started afterwards raises
   `kuiva.util.signals.StopRequested` instead of beginning work the process will not live to
   finish. That is what makes a signalled run *exit* rather than merely pause:
 
@@ -206,7 +198,7 @@ Four things about `signals=` are deliberate:
   ```
 
 ⚠ **What no signal can do is interrupt a solve.** A `SIGKILL` cannot be caught at all, and a
-`SIGTERM` arriving inside one CI solve, one DMRG solve or one NEVPT2 class is acted on when
+`SIGTERM` arriving inside one CI solve or one NEVPT2 class is acted on when
 that finishes. The protection is the checkpoint cadence, not the handler.
 
 ## Restarting
@@ -219,8 +211,8 @@ file *checks* it: the system fingerprint must match, the active space must agree
 ⚠ **a restart that changes the state average is refused** — `n_states` and `weights` are
 recorded in the checkpoint, and a different average is a different *calculation* (the energy
 functional itself changes), not a different chart of this one. Continuing from converged
-orbitals into a **new** state average is a real thing to want, and it is `coeff=`, not
-`restart=`. `max_iter` counts **total** macro-iterations across the restart, so an
+orbitals into a **new** state average is a real thing to want, and it is the `coeff=` of
+`kuiva.interface.api.casscf` (the stage takes its orbitals from upstream), not `restart=`. `max_iter` counts **total** macro-iterations across the restart, so an
 interrupted-and-restarted run costs what an uninterrupted one would. (A checkpoint written
 before the average was recorded cannot be checked, and says so rather than passing quietly.)
 

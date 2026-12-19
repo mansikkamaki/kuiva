@@ -65,9 +65,9 @@ class ExtentFile:
     """A scratch file managed as reusable extents — for stores whose entries come and go.
 
     The factor spill writes its rows once and reads them forever, so a fixed layout serves
-    it; a store whose entries are replaced every sweep (the DMRG environment pager is the
-    case this exists for) would instead grow by one full generation per sweep on an
-    append-only file. This allocator hands out byte extents, takes them back, coalesces
+    it; a store whose entries are replaced every sweep would instead grow by one full
+    generation per sweep on an append-only file. This allocator hands out byte extents, takes
+    them back, coalesces
     adjacent free ones, and reuses them best-fit — so the file's high-water mark tracks the
     *live* set, not the history.
 

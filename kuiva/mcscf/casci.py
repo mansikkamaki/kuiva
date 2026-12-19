@@ -325,6 +325,69 @@ def active_space(active: Sequence[int], n_orb: int, n_elec_total: int, *,
                        description=description or "{} explicit spinors".format(act.size))
 
 
+class DegenerateCutError(ValueError):
+    """An active-space selection that splits a degenerate group of the orbitals it was made on."""
+
+
+def check_whole_groups(space: "ActiveSpace", energies: np.ndarray, *,
+                       kramers_paired: bool = True,
+                       rtol: Optional[float] = None, what: str = "the active space") -> None:
+    """Refuse a selection that splits a degenerate orbital group between two spaces.
+
+    ⚠ **Any truncation keeps whole degenerate groups, and an active-space selection is a
+    truncation.** Inside an exactly degenerate group the eigensolver may return any rotation
+    of the group, and which one it returns is fixed by roundoff: a different thread count, a
+    different BLAS or a different memory alignment returns a different one. A selection that
+    keeps some members of the group and leaves the rest inactive or virtual therefore holds a
+    *different* active space on every such run — measured on N2, whose index window 8..15
+    holds one of the two pi_g orbitals: the active subspaces at one and at four threads are
+    36 degrees apart, and the two runs converge to CASSCF solutions 2.9 mEh apart. Every
+    number either run prints is plausible. A group-complete selection has no such freedom,
+    since the group's span is defined by the operator and not by the eigensolver.
+
+    ``energies`` is the spectrum the selection was made on: the reference's orbital energies,
+    one per spinor (each scalar energy repeated over its Kramers pair). For an unrestricted
+    set (``kramers_paired=False``) the alpha (even) and beta (odd) spinors come from two
+    different operators, and are grouped separately. ``rtol`` defaults to the project's one
+    grouping tolerance, :data:`kuiva.util.degeneracy.DEFAULT_GROUP_RTOL`.
+
+    The opt-out is the caller's ``allow_degenerate_cut=True``; this function itself always
+    checks.
+    """
+    from ..util.degeneracy import DEFAULT_GROUP_RTOL, split_groups
+
+    rtol = DEFAULT_GROUP_RTOL if rtol is None else float(rtol)
+    e = np.asarray(energies, dtype=float).ravel()
+    spaces = space.spaces
+    if e.size != spaces.n_orb:
+        raise ValueError("{} energies for {} orbitals: the spectrum the selection is checked "
+                         "against must be the orbital set it was made on"
+                         .format(e.size, spaces.n_orb))
+    part = np.zeros(spaces.n_orb, dtype=int)                 # 0 inactive
+    part[np.asarray(spaces.active, dtype=int)] = 1           # 1 active
+    part[np.asarray(spaces.virtual, dtype=int)] = 2          # 2 virtual
+    sets = ([np.arange(spaces.n_orb)] if kramers_paired
+            else [np.arange(0, spaces.n_orb, 2), np.arange(1, spaces.n_orb, 2)])
+    names = ("inactive", "active", "virtual")
+    found = []
+    for idx in sets:
+        for group, labels in split_groups(e[idx], part[idx], rtol):
+            members = idx[group]
+            where = ", ".join("{} {}".format(int(np.count_nonzero(labels == k)), names[k])
+                              for k in range(3) if np.any(labels == k))
+            found.append("spinors {} (orbital energy {:.8f} Eh): {}".format(
+                members.tolist(), float(e[members[0]]), where))
+    if found:
+        raise DegenerateCutError(
+            "{} splits {} degenerate orbital group{} between orbital spaces: {}. Inside a "
+            "degenerate group the orbitals are whatever rotation the eigensolver returned, "
+            "which depends on roundoff (the thread count among other things), so this "
+            "selection is a different active space from run to run. Take each group whole "
+            "(extend or shrink the selection to its boundary), or pass "
+            "allow_degenerate_cut=True if the cut is intended".format(
+                what, len(found), "" if len(found) == 1 else "s", "; ".join(found)))
+
+
 def active_space_by_character(coeff_ao: np.ndarray, overlap: np.ndarray, layout,
                               n_elec_total: int, *, atom, l, n_pairs: int,
                               n_active_elec: Optional[int] = None,
@@ -2485,7 +2548,8 @@ def _report_symmetry_drift(solver: FullCISolver, labels, *, level: int) -> None:
 
 
 __all__ = ["FullCISolver", "CASCIResult", "CASSCFOutcome", "ActiveSpace", "BoundaryReport",
-           "active_space", "active_space_by_character", "casci", "casscf",
+           "DegenerateCutError", "active_space", "active_space_by_character", "casci", "casscf",
+           "check_whole_groups",
            "state_average_boundary", "boundary_report_from_window",
            "ensemble_spin_noninvariance", "transition_density_numpy",
            "BOUNDARY_MARGIN", "BOUNDARY_WARN_CM", "SPIN_LEANING_THRESHOLD",

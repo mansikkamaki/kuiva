@@ -139,8 +139,15 @@ def build(system_key: str = "hi", *, memory_gb: float = MEMORY_GB) -> Dict:
         raise SystemExit("an odd inactive spinor count would split a Kramers pair")
     spaces = OrbitalSpaces.from_counts(n_inactive, n_active, reference.nspinor)
 
+    # ⚠ The counted window cuts a degenerate group on HI: its HOMO is the iodine 5p pi lone
+    # pair, so the window holds one member of the pair and leaves the other inactive. The
+    # committed reference was generated on this space and the cut is allowed explicitly; any
+    # rotation inside the pair is a rotation about the bond axis (spin included), which maps
+    # the active space onto an equivalent one, so the CASCI and both NEVPT2 sides are
+    # invariant under the choice roundoff makes.
     cas = api.casci(reference, active=list(range(n_inactive, n_inactive + n_active)),
-                    n_active_elec=system.nelecas, n_states=2, report=False)
+                    n_active_elec=system.nelecas, n_states=2, report=False,
+                    allow_degenerate_cut=True)
     gap_cm = float((cas.energies[1] - cas.energies[0]) * 219474.6313632)
     if gap_cm < 100.0:
         raise SystemExit("the CAS ground state is degenerate to {:.3f} cm^-1, so the two codes "

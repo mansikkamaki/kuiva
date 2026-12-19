@@ -4,6 +4,9 @@ Kuiva is usable for production work **with care**, and this page is what the car
 every approximation of measured size, every ceiling, and every number that must be read
 with its context. Each entry links to the page that explains the mechanism.
 
+Public releases of Kuiva do not include every component under development. This manual
+documents exactly the code it ships with, and the limits below are those of that code.
+
 ## Property operators
 
 - **No picture-change correction is applied to the property operators by default, and the
@@ -32,12 +35,14 @@ with its context. Each entry links to the page that explains the mechanism.
 
 ## The Hamiltonian
 
-- ⚠ **DLU is measured at the state level: safe for splittings, not for the transverse g of
-  an axial doublet** ([x2c](methods/x2c.md#local-decoupling-dlu)). Splittings within
-  0.6 cm⁻¹ / 0.1%, principal g within 2e-4 relative — but the near-zero transverse g of a
-  strongly axial doublet moves by ~6% of itself, exactly the number a tunnelling analysis
-  reads. Check it against `decoupling_options={"partition": "single"}` before quoting. The
-  DLU-transformed *property operators* remain unmeasured.
+- ⚠ **DLU is measured at the state level: safe for splittings and principal values, not for
+  the near-zero transverse component of an axial doublet**
+  ([x2c](methods/x2c.md#local-decoupling-dlu)). Splittings within 0.6 cm⁻¹ / 0.1%, principal
+  g within 2e-4 relative — but a transverse g moves by ~6% of itself, exactly the number a
+  tunnelling analysis reads.
+  Check a transverse value against `decoupling_options={"partition": "single"}` before
+  quoting.
+  The DLU-transformed magnetic moment and electric dipole operators remain unmeasured.
 - **Absolute total energies are bounded by the basis, not by the code's thresholds**
   ([integrals](methods/integrals.md#the-default-threshold-and-what-it-does-and-does-not-bound)):
   the Cholesky default was decided on relative energies (error cancellation measured
@@ -58,7 +63,7 @@ with its context. Each entry links to the page that explains the mechanism.
   ([ci](methods/ci.md#the-sigma-vector)) — a memory bound on the *determinant count*, so it
   moves with the limit and dilute or nearly-full spaces run well past it; past 20 spinors
   the state count co-decides, and the hard limit is 64 spinors. Refused before the first
-  allocation. Beyond the ceiling, the tensor-network solver takes over.
+  allocation.
 - **The Kramers-restricted CI covers odd electron counts only, and is worth its factor of
   two only above two Kramers pairs** ([ci](methods/ci.md#the-kramers-restricted-mode)):
   measured 1.8–1.9× less CPU from three averaged pairs up, ~8% *slower* at two. It does not
@@ -68,28 +73,14 @@ with its context. Each entry links to the page that explains the mechanism.
   streamed routes exist so a large system starts at all, not to be faster. ⚠ The scalar SCF
   is PySCF's and makes its own in-core/direct decision within the memory it is given: the
   direct route removes Kuiva's copy of the integral array, not necessarily every copy.
-- **A tensor-network solve's memory is planned, not discovered**
-  ([dmrg](methods/dmrg.md#what-a-sweep-costs-in-memory)): the largest array a sweep holds is a
-  single intermediate inside an effective-Hamiltonian application, kept to one open operator
-  leg by the contraction order and sized from the contraction's own structure before the first
-  bond is solved. The plan prints at the start of the solve and names the bond that peaks; the
-  three knobs that move it are, in order of effect, the **node partition** (the local dimension
-  enters squared), the **active-space size** (one operator bond dimension) and `max_bond`. On
-  fat nodes the RDM contraction's per-node operator environments, not the sweep, are the
-  largest term, and they are planned and refused the same way. ⚠
-  The estimate is of Kuiva's arrays: the operator compile's transient and the arena it leaves
-  put the process about 2× above the plan on a fat-node system, so leave that much headroom
-  in the limit.
-- **One node, shared memory.** There is no MPI and no distributed tensor layer; memory, not
+- **One node, shared memory.** There is no MPI and no distributed-memory layer; memory, not
   core count, is the scaling limit.
 
 ## Degeneracies and state averages
 
 - **Kramers degeneracy in the general two-component CI emerges numerically, not by
   construction** — measured far below the 1e-8…1e-6 Eh band reserved for genuine numerical
-  splittings, but not zero by symmetry. The tensor-network solver's figure is machine zero
-  at a saturating cap and, at a truncating cap, is the truncation error itself (equal to the
-  energy error within a factor of two); neither bounds the other.
+  splittings, but not zero by symmetry.
 - **The rotation is Kramers constrained by default, and the constrained answer is then
   tested rather than assumed**
   ([casscf](methods/casscf.md#keeping-the-orbitals-kramers-paired)). The constraint holds
@@ -102,7 +93,7 @@ with its context. Each entry links to the page that explains the mechanism.
   downstream anyway — so at an odd count a negative curvature is reported and the symmetric
   solution kept. ⚠ **A verdict needs a converged run**: a run stopped by `max_iter` or by a
   deadline reports the curvature as not measured, which is a weaker statement than "stable".
-  ⚠ **The event-gated driver** (an adaptive DMRG space) measures and never releases, and says
+  ⚠ **The event-gated driver** (an adaptive-space solver) measures and never releases, and says
   so. An **unrestricted** reference, and orbitals carried from a previous unconstrained run,
   have no pairing to preserve and are never constrained; the output says which case it was.
 - **The state average is the single most common way to get a plausible wrong answer out of
@@ -121,19 +112,7 @@ with its context. Each entry links to the page that explains the mechanism.
   as they do to a stated one. ⚠ A window whose verdict is still moving when `max_rounds` runs
   out keeps the last converged round and is reported as **ambiguous**: both counts are
   self-consistent fixed points, and which side of the straddling state the calculation is
-  about is a question about the request. On the tensor-network route a window can also be
-  refused outright, because the narrowest two-site window of the topology bounds the ensemble
-  and therefore the witness root the verdict needs
-  ([dmrg](methods/dmrg.md#resolving-a-state-count-on-the-network)).
-- ⚠ **A window resolved on a truncating tensor network is a statement about the network's
-  spectrum, not the exact one** — and a truncating cap *splits degenerate manifolds*:
-  measured, a far trimer's eight exactly degenerate product states came back spread over
-  13 096 cm⁻¹ at a bond dimension of 8, from a **converged** sweep. The rule then reads a cut
-  that can sit inside a manifold. Where the electron count is odd the resolution measures the
-  splitting inside each Kramers pair (it is the truncation's, by theorem) and warns when it
-  exceeds the manifold gap; where it is even there is no theorem to measure against, and the
-  bond-dimension series is the only evidence. The pilot that supplies the ladder's first rung
-  is subject to the same effect and its count is a **lower bound** on a multi-site system.
+  about is a question about the request.
 - **Point-group symmetry is abelian double groups only, opt-in, and does not make a state
   average safe** ([symmetry](methods/symmetry.md#what-abelian-symmetry-cannot-promise)): a
   per-irrep count can split a physically degenerate manifold exactly as a plain count can.
@@ -144,42 +123,13 @@ with its context. Each entry links to the page that explains the mechanism.
 
 - **NEVPT2 is strongly contracted only** — FIC and quasi-degenerate variants are not
   implemented and not planned, on a measurement
-  ([nevpt2](methods/nevpt2.md#not-implemented-on-a-measurement)). ⚠ A tensor-network
-  reference reaches NEVPT2 with **six of the eight classes**: that `E2` is a loud
-  **partial** sum and is not comparable with a complete NEVPT2
-  ([nevpt2](methods/nevpt2.md#the-network-route)).
+  ([nevpt2](methods/nevpt2.md#not-implemented-on-a-measurement)).
 - ⚠ **A term label is an inference and is printed as one**
   ([properties](methods/properties.md#the-spin-analysis-and-the-term-assignment-offer)):
   its own report, evidence and fit residual beside every label, `?` where the evidence does
   not add up (the normal outcome for crystal-field levels). Do not quote a label without
   the residual next to it. `<S²>` is a measurement and trustworthy — per degenerate block
   only.
-- ⚠ **An automatically chosen active space is a proposal made by a *qualitative* probe**
-  ([AutoCAS](reference/stages/AutoCAS.md)), and three of its limits bite in practice. The
-  keep/drop verdict is taken on a cheap CI's state spectrum at the reference orbitals —
-  comparable only with another at the same orbitals and budget, which is what the protocol
-  does, and never with a CASSCF's. A class whose effect is below what it resolves comes back
-  **"inconclusive, kept"** rather than decided: that is the normal outcome for lanthanide
-  exchange, where the manifold is split by a few cm⁻¹, and it means the bridge orbitals are
-  in the space because they were asked for. ⚠ A "kept" means the class changes the CI at
-  **fixed orbitals** — correlation, or the state-specific relaxation a larger space allows —
-  and the second alone keeps a **double shell** on a one-electron ion (Ti(3+), Ce(3+)), where
-  there is no correlation for it to describe. ⚠ On a coupled polynuclear system the stage
-  refuses a determinant budget below the product of the sites' Hund configurations (32 768
-  for three high-spin d⁵ ions), and ⚠ **where the coupled core is larger than the budget no
-  class is decided at all**: requested classes come back "kept (not measurable)", because a
-  truncated cheap CI of coupled centres was measured not to represent their exchange
-  manifold. An automatically assembled polynuclear space beyond the complete-CI size is
-  therefore exactly the classes that were requested. And the proposed state
-  count is a boundary read off a pre-optimized probe's spectrum — what makes it a count is
-  the state-averaging gate, the boundary diagnostic and the window's ladder downstream, none
-  of which this stage replaces.
-- ⚠ **Shells of two different `l` (a 3d and a 4f centre) are one AVAS projection onto the
-  union of their reference shells**, with each selected pair attributed to the shell it
-  projects onto most. The attribution is a comparison of projections, not a rotation, so
-  where two shells' orbitals genuinely mix it can come out other than `2l+1` pairs per
-  centre; that **warns**, and the per-centre electron counts and floors built on it are then
-  not reliable, although the space is still the union asked for.
 - ⚠ **Löwdin atomic charges are withdrawn from every printed report** (measured sign-wrong
   on three of five characterized systems, unrescued by basis); the supported charge is the
   atomic-reference partition

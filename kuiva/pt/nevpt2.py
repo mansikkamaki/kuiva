@@ -83,8 +83,8 @@ coefficients transform as ``C -> C U`` while a density transforms oppositely. Th
 goes through the object that is used downstream — rotate, rebuild the Fock, assert the block is
 diagonal with the expected spectrum — never through the algebra in isolation.
 
-Dependency direction (asserted from the sources, as for ``kuiva/x2c/`` and ``kuiva/qc/``)
-------------------------------------------------------------------------------------------
+Dependency direction (asserted from the sources, as for ``kuiva/x2c/``)
+-----------------------------------------------------------------------
 ``kuiva.pt`` imports from ``ci/``, ``mcscf/``, ``rdm/``, ``integrals/`` and — for the optional
 dump seam of :func:`corrected_property_matrices` — ``props/``; **nothing in the calculation path
 imports** ``kuiva.pt``. Corrected energies reach the property dump because this module hands them
@@ -574,11 +574,10 @@ def sc_nevpt2(factors: ThreeIndexAO, h_ao: np.ndarray, c_spinor: np.ndarray,
 class _CIEngine:
     """The conventional-CI half of the driver: CI vectors in, densities and providers out.
 
-    The reference-specific seam the shared loop (:func:`_drive`) runs on. Its network
-    twin lives in :mod:`kuiva.pt.network`; both serve the same four things — a state
-    count, the averaged density that defines ``H0``, a per-state density for the
-    measurement-only state-specific Fock, and one contraction provider per state — and
-    the loop learns nothing else about where the reference came from.
+    The reference-specific seam the shared loop (:func:`_drive`) runs on. It serves four
+    things — a state count, the averaged density that defines ``H0``, a per-state density
+    for the measurement-only state-specific Fock, and one contraction provider per state —
+    and the loop learns nothing else about where the reference came from.
     """
 
     kind = "conventional CI"
@@ -1008,8 +1007,7 @@ def _evaluate_classes(names: Sequence[str], ctx: ClassContext, state: int,
             continue
         # ⚠ The declared-capability seam: a class asks the provider only for the
         # primitives it registered in `requires`, so a provider that does not serve one
-        # of them (the network provider and the primed single-external classes) skips
-        # the class here — visibly, and the assembly then refuses to call the sum E2.
+        # of them skips the class here — visibly, and the assembly then refuses to call the sum E2.
         unsupported = [p for p in spec.requires if not hasattr(ctx.provider, p)]
         if unsupported:
             if state == 0:

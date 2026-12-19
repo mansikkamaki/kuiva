@@ -43,11 +43,10 @@ kuiva.PropertyDump(cas, "ticl3.props", title="TiCl3 d1").run()
 | `ScalarSCF` | a `Molecule` | scalar-relativistic X2C SCF (RHF/ROHF/UHF), integral ingestion, the two-component spin–orbit Hamiltonian |
 | `Reference` | `ScalarSCF` | orthonormal working basis, Kramers-paired spinor guess, factorized two-electron integrals |
 | `CheapCI` *(optional)* | `Reference` | cheap selected-CI pre-optimization: physical active orbitals, entanglement data |
-| `CASSCF` | `Reference` or `CheapCI` | state-averaged two-component CASSCF [[93]](../references.md#r93)[[106]](../references.md#r106), `solver="ci"` or `"dmrg"` |
+| `CASSCF` | `Reference` or `CheapCI` | state-averaged two-component CASSCF [[93]](../references.md#r93)[[106]](../references.md#r106) |
 | `CASCI` *(optional)* | `Reference`, `CheapCI` or `CASSCF` | a full CI at **fixed** orbitals: a spectrum without a second orbital optimization |
 | `NEVPT2` *(optional)* | `CASSCF` or `CASCI` | strongly contracted NEVPT2 [[144]](../references.md#r144), per state, by excitation class |
 | `PropertyDump` | `CASSCF`, `CASCI` or `NEVPT2` | the property-matrix file: `H`, the magnetic moments, the electric dipoles |
-| `PseudospinExport` | `CASSCF` | local multiplets, effective Hamiltonian and moments on a pseudospin product basis |
 
 **One contract, obeyed by all of them** — learn one, guess the rest:
 

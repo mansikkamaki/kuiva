@@ -37,7 +37,6 @@ import pytest
 
 import kuiva.ci.sigma        # noqa: F401  (registers the sigma kernels)
 import kuiva.ci.strings      # noqa: F401  (registers the addressing + connection kernels)
-import kuiva.dmrg.block      # noqa: F401  (registers the tensor-network pair-GEMM driver)
 import kuiva.mcscf.casci     # noqa: F401  (registers the transition-density kernel)
 import kuiva.rdm.rdm         # noqa: F401  (registers the RDM accumulation kernel)
 import kuiva.util.native     # noqa: F401  (registers the probe; the KUIVA_KERNELS gate
@@ -46,18 +45,16 @@ import kuiva.util.native     # noqa: F401  (registers the probe; the KUIVA_KERNE
 from kuiva.ci import kernels
 from kuiva.ci.strings import CASSpace, binomial_table, cas_dimension
 
-#: Every performance-critical kernel that exists yet — the CASSCF plan's, the
-#: tensor-network block-pair GEMM driver every network contraction reduces to, and the
-#: determinant connection scan of the cheap CI (the first port candidate). A kernel
+#: Every performance-critical kernel that exists yet — the CASSCF plan's,
+#: and the determinant connection scan of the cheap CI (the first port candidate). A kernel
 #: missing from the registry is a kernel nothing below can check, so the list is asserted
 #: rather than derived.
 REQUIRED_KERNELS = ("cas_rank", "cas_unrank", "excitation_map",
                     "sigma_gather_f", "sigma_gather_out", "rdm_accumulate",
-                    "transition_density", "block_pair_gemm", "connections_scan",
-                    "sparse_pair_dot", "block_pack")
+                    "transition_density", "connections_scan")
 
 #: Kernels that take an explicit thread budget (B7 applied to threads): the count comes in as an argument, it is never a global or an environment read.
-THREADED_KERNELS = ("connections_scan", "block_pair_gemm", "sparse_pair_dot", "block_pack")
+THREADED_KERNELS = ("connections_scan",)
 
 #: Only these may appear as a parameter annotation (B1). Compared as *strings*: the kernel
 #: modules use ``from __future__ import annotations``, so annotations arrive unevaluated —
@@ -245,33 +242,6 @@ def _valid_arguments(name):
         return ([np.ones((2, ndet), dtype=np.complex128),
                  np.ones((ndet, n * n), dtype=np.complex128), 4,
                  np.zeros((2, n * n), dtype=np.complex128)], 0, 3)
-    if name == "block_pair_gemm":
-        # two 2x3 A blocks against one 3x2 B block, both accumulating into one output
-        return ([np.ones(12, dtype=np.complex128), np.array([0, 6, 12], dtype=np.int64),
-                 np.ones(6, dtype=np.complex128), np.array([0, 6], dtype=np.int64),
-                 np.array([[0, 0, 0, 0], [1, 0, 0, 1]], dtype=np.int64),
-                 np.array([[2, 3, 2], [2, 3, 2]], dtype=np.int64),
-                 np.zeros(4, dtype=np.complex128), np.array([0, 4], dtype=np.int64),
-                 1], 0, 6)
-    if name == "sparse_pair_dot":
-        # two 4x3 A blocks (in_size 4, rest_dim 3) against one 2x4 CSR block (out_size 2,
-        # 3 entries), both pairs accumulating into one (3, 2) output block
-        return ([np.ones(24, dtype=np.complex128), np.array([0, 12, 24], dtype=np.int64),
-                 np.array([2.0, 1.0 + 1.0j, 3.0], dtype=np.complex128),
-                 np.array([0, 3, 1], dtype=np.int64),
-                 np.array([0, 2, 3], dtype=np.int64),
-                 np.array([[0, 0, 2]], dtype=np.int64),
-                 np.array([[0, 0, 0], [1, 0, 0]], dtype=np.int64),
-                 np.array([[4, 3, 2], [4, 3, 2]], dtype=np.int64),
-                 np.zeros(6, dtype=np.complex128), np.array([0, 6], dtype=np.int64),
-                 1], 0, 8)
-    if name == "block_pack":
-        # one 2x3 block transposed to 3x2, plus a 2x2 block left as it is
-        return ([np.arange(10, dtype=np.complex128), np.array([0, 6], dtype=np.int64),
-                 np.array([[2, 3], [2, 2]], dtype=np.int64),
-                 np.array([1, 0], dtype=np.int64),
-                 np.zeros(10, dtype=np.complex128), np.array([4, 0], dtype=np.int64),
-                 1], 0, 4)
     if name == "connections_scan":
         cap = 256                               # ample for the C(6,3) space's 190 pairs
         return ([space.masks.copy(), 0, ndet,

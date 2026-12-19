@@ -138,10 +138,7 @@ def _bit(p: np.ndarray) -> np.ndarray:
 #
 # ⚠ The determinant bit convention is defined **here and nowhere else**, and the
 # three helpers above are the whole of it: which bit a mode owns, how many modes lie below one,
-# and how many are occupied. :mod:`kuiva.qc.mapping` needs exactly these to write the
-# Jordan-Wigner parity string, because a JW parity string *is* this module's fermionic sign
-# rule spelled in Pauli operators. Re-deriving them there would produce a second convention
-# that agrees on every test until the day one of them changes.
+# and how many are occupied.
 
 def popcount(x) -> np.ndarray:
     """Number of set bits, elementwise, for a ``uint64`` array. Public alias of the internal
@@ -415,8 +412,8 @@ def ladder_map(masks_from, masks_to, mode: int, *, dagger: bool = False):
     ⚠ **The sign convention is this module's and is not re-derived anywhere else**.
     Both ``a_p`` and ``a_p^dag`` carry ``(-1)**(occupied modes below p in the SOURCE
     determinant)`` under the ascending-order reference string ``a+_0 a+_1 ... |vac>`` — the
-    same rule :func:`_below` states and the same one ``kuiva.qc.mapping`` writes as a
-    Jordan-Wigner parity string. A second copy would agree on every test until one changed.
+    same rule :func:`_below` states.
+    A second copy would agree on every test until one changed.
 
     Parameters
     ----------
@@ -890,7 +887,7 @@ class CASSpace:
         if self.ndet > np.iinfo(np.int32).max:
             raise ValueError(
                 "{} determinants exceeds the int32 indexing of the excitation map; a "
-                "conventional CI is far past its ceiling here — use DMRG"
+                "conventional CI is far past its ceiling here"
                 .format(self.ndet))
 
         res.reserve("CAS determinant masks ({} spinors, {} electrons)".format(n_spinor, n_elec),
@@ -979,7 +976,7 @@ class CASSpace:
                     note="{} x {} + {} x {} incidences".format(
                         self.n_hole, self.n_empty, self.ndet, k),
                     advice=["reduce the active space: the map grows as C(n,k)*k",
-                            "above the conventional-CI ceiling, use DMRG"])
+                            ])
         assert self.ndet * k == self.n_hole * self.n_empty, "incidence identity violated"
 
         self.h2d_det = np.empty((self.n_hole, self.n_empty), dtype=np.int32)
@@ -1312,8 +1309,8 @@ def connections(dets: Determinants, *, block: int = 512,
                              .format(n1, n2, stop, n_rows),
                         advice=["reduce the determinant count (max_determinants= in "
                                 "mcscf.preopt): the pair count grows as its square",
-                                "use a smaller active space, or DMRG above the "
-                                "conventional-CI ceiling"])
+                                "use a smaller active space"
+                                ])
 
     def _cat(parts, index, shape_tail=(), dtype=np.int64):
         chosen = [p[index] for p in parts]
@@ -1560,8 +1557,8 @@ def occupation_correlations(dets: Determinants, civecs: np.ndarray,
     """``<n_p n_q>`` for every spinor pair — diagonal in the determinant basis, hence free.
 
     This is all the two-particle information the entanglement measures of
-    :mod:`kuiva.rdm.entropy` need, so orbital ordering for DMRG can be obtained without ever
-    forming the ``n^4`` 2-RDM.
+    :mod:`kuiva.rdm.entropy` need, so they can be obtained without ever forming the ``n^4``
+    2-RDM.
     """
     civecs = np.asarray(civecs, dtype=np.complex128)
     if civecs.ndim == 1:

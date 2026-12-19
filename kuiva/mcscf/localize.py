@@ -12,9 +12,6 @@ than a set therefore needs a rotation first:
 * a **broken-symmetry starting guess** has to put up-spin on one centre and down-spin on the
   other, which is not expressible in delocalized orbitals at all (the honest way to say "this
   centre" is a localized orbital set, not an atom-blocked density);
-* a **multi-centre pseudospin export** needs each site in its own particle-number sector,
-  i.e. a site-blocked mode ordering;
-* a tensor network wants site-contiguous modes for the same reason.
 
 ⚠ **The rotation is inside the active space and therefore changes nothing.** A CASCI/CASSCF
 energy is exactly invariant under a unitary mixing of active orbitals, so localizing is free

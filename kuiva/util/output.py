@@ -240,8 +240,8 @@ class Column:
 
 
 #: Ready-made columns for the quantities that recur in every iterative procedure. Use these
-#: rather than redefining equivalents, so an SCF table, a Davidson table, a DMRG sweep table
-#: and a CASSCF macro-iteration table line up column-for-column in the output.
+#: rather than redefining equivalents, so an SCF table, a Davidson table and a CASSCF
+#: macro-iteration table line up column-for-column in the output.
 def col_iter(header: str = "iter") -> Column:
     return Column(header, "{:d}", 4)
 

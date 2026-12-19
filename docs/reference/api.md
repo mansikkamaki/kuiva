@@ -19,7 +19,6 @@ two calculations get compared at all:
 |---|---|
 | `kuiva.read_dump(path)` | a property dump, raw: matrices plus the header verbatim as a dict |
 | `kuiva.PropertyMatrices.from_dump(path)` | the same, as the object the phase-invariant `.analyse()` lives on |
-| `kuiva.read_pseudospin(path)` / `kuiva.PseudospinModel.from_file(path)` | the pseudospin export, raw / as the model object |
 | `kuiva.read_checkpoint(path)` | a CASSCF checkpoint's contents |
 | `kuiva.read_nevpt2_checkpoint(path)` | the per-`(state, class)` NEVPT2 table |
 
@@ -62,13 +61,12 @@ plugs into:
 
 | driver | contract |
 |---|---|
-| `kuiva.mcscf.orbopt.optimize_orbitals(factors, h_ao, c, spaces, ci_solver, ...)` | the shared optimizer: `ci_solver(ints) -> (E, gamma, Gamma)` is the only thing distinguishing a cheap CI, a full CI and a DMRG ([casscf](../methods/casscf.md)); `callback(info)` fires per macro-iteration, returning `False` stops the run |
+| `kuiva.mcscf.orbopt.optimize_orbitals(factors, h_ao, c, spaces, ci_solver, ...)` | the shared optimizer: `ci_solver(ints) -> (E, gamma, Gamma)` is the only thing distinguishing one CI solver from another ([casscf](../methods/casscf.md)); `callback(info)` fires per macro-iteration, returning `False` stops the run |
 | `kuiva.mcscf.events.optimize_orbitals_events(...)` | the event-gated sibling for adaptive solvers ([casscf](../methods/casscf.md#adaptive-solvers-the-optimizer-owns-the-space)) |
 | `kuiva.mcscf.casci.FullCISolver` / `kuiva.mcscf.casci.casscf` | the full-CI solver and the CASSCF composition |
 | `kuiva.mcscf.preopt.preoptimize` / `cheap_ci` | the selected-CI pre-optimization ([active-spaces](../methods/active-spaces.md#the-cheap-ci-pre-optimization)) |
-| `kuiva.dmrg.DMRGSolver`, `kuiva.dmrg.NetworkGraph`, `kuiva.dmrg.bond_series` | the tensor-network solver, its topology owner, and the bond-dimension extrapolation series ([dmrg](../methods/dmrg.md)) |
-| `kuiva.pt.nevpt2.sc_nevpt2` / `kuiva.pt.network.sc_nevpt2_dmrg` | the perturbation on either reference ([nevpt2](../methods/nevpt2.md)) |
-| `kuiva.props.dump.write_dump`, `kuiva.props.pseudospin.write_pseudospin` | the formatted writers |
+| `kuiva.pt.nevpt2.sc_nevpt2` | the perturbation on a conventional-CI reference ([nevpt2](../methods/nevpt2.md)) |
+| `kuiva.props.dump.write_dump` | the property-dump writer |
 | `kuiva.amf.amf_correction(mole, method=...)` | the atomic mean-field correction on its own, one element at a time — `(Δh_sf, Δw)` in the AO basis, with `.report()` |
 | `kuiva.util.resources.calculation(label)` / `.clear()` | scoping several calculations in one process ([configuration](../guide/configuration.md#the-memory-limit)) |
 | `kuiva.util.logging.add_file_handler`, `set_verbosity` | the output stream |

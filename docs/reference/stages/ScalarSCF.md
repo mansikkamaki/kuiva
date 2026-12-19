@@ -5,8 +5,9 @@ a [`Molecule`](Molecule.md), plus everything ingested with it — the integrals 
 two-component X2C Hamiltonian that spin–orbit coupling enters through. Options are those of
 `kuiva.interface.api.scalar_x2c_reference`, validated eagerly by name.
 
-**After `.run()`:** `.energy` (Eh), `.converged`, `.stable` (⚠ `None` when `stability=` was
-not asked for — `None` is neither `True` nor `False`; compare explicitly), `.data` (the
+**After `.run()`:** `.energy` (Eh), `.converged`, `.stable` (⚠ `None` when stability was
+not measured — an RHF by default, or `stability=False` — and `None` is neither `True` nor
+`False`; compare explicitly), `.data` (the
 PySCF-free `ScalarX2CData` everything downstream builds on).
 
 ## Quick reference
@@ -30,13 +31,14 @@ them)
 |---|---|---|
 | `reference` | `"auto"` | `"rhf"`, `"rohf"`, `"uhf"`; `"auto"` is RHF closed-shell, ROHF otherwise. RHF on an open shell is refused, never promoted |
 | `conv_tol` | `1e-10` | SCF energy convergence |
+| `conv_tol_grad` | `sqrt(conv_tol)` | SCF orbital-gradient convergence. ⚠ Tightening it does not make an open-shell SCF reproducible across thread counts: what differs there is *which* stationary point is reached, and `stability="follow"` is the setting that settles it |
 | `max_cycle` | `200` | SCF iteration budget |
 | `level_shift` | `0.0` | energy added to the virtuals — stops occupations swapping |
 | `damp` | `0.0` | mixes the previous Fock matrix in; slower, steadier |
 | `diis` | `"cdiis"` | `"adiis"`, `"ediis"`, or `False`; with `diis_space=`, `diis_start_cycle=` |
 | `init_guess` | `"minao"` | `"atom"`, `"1e"`/`"hcore"`, `"huckel"`, `"mod_huckel"`, `"sap"` — ⚠ an unrecognized name is **refused**, not silently substituted |
 | `second_order` | `False` | the CIAH Newton solver; does not use the four levers above, and asking for both warns |
-| `stability` | `None` | `"check"` runs the internal stability analysis; `"follow"` also rotates into the unstable mode and re-solves, up to three times |
+| `stability` | `"auto"` | ⚠ `"auto"` checks every open-shell (ROHF/UHF) reference and warns on a saddle, and leaves RHF unchecked; `"check"` checks any reference; `"follow"` also rotates into the unstable mode and re-solves, up to three times; `False` switches it off |
 | `allow_unconverged_scf` | `False` | ⚠ an SCF that runs out of cycles **refuses**; this proceeds deliberately and warns |
 
 **The starting density** (three mutually exclusive ways)
@@ -72,7 +74,6 @@ them)
 | `gauge_origin` | centre of mass | where `L` is defined about — fixed **here**, at ingestion; five forms below |
 | `property_picture_change` | `False` | picture-change-transform the property operators (`L+2S` and `r` together, never one alone) |
 | `anomaly_picture_change` | `False` | the further small-component term of the `g_e − 2` anomaly |
-| `hyperfine` | `None` | build the hyperfine field operator of the **named** nuclei — never a default, and always picture-changed whatever `property_picture_change` says; see below |
 | `atomic_reference` | `False` | compute the free-atom reference orbitals at ingestion — required for AVAS and the atomic-reference charges |
 | `point_group` | from the `Molecule` | abelian double-group symmetry; `classification=` likewise (see [Molecule](Molecule.md)) |
 
@@ -143,11 +144,21 @@ deliberately and warns.
 ## Is the converged solution a minimum at all?
 
 `stability="check"` runs the internal stability analysis on the converged SCF;
-`"follow"` also rotates into the unstable mode and re-solves. Off by default (it costs a
-Davidson over the orbital Hessian), and worth that cost whenever the reference is in doubt:
-⚠ an unstable SCF is a **saddle point** — converged flag, small gradient, plausible energy,
-and a lower solution of the same reference one rotation away. Measured on a Ni atom: the
-ROHF converges cleanly, and `stability="follow"` lands 0.30 Eh lower.
+`"follow"` also rotates into the unstable mode and re-solves. ⚠ An unstable SCF is a
+**saddle point** — converged flag, small gradient, plausible energy, and a lower solution of
+the same reference one rotation away. Measured on a Ni atom: the ROHF converges cleanly, and
+`stability="follow"` lands 0.30 Eh lower.
+
+⚠ **Open-shell references are checked by default** (`stability="auto"`), and a saddle is
+reported with a warning; nothing is changed unless you ask for `"follow"`. An open shell of
+a degenerate set of orbitals has several stationary points, and *which* one the SCF stops on
+can be decided by rounding — the thread count among it. Measured: Ce³⁺ 4f¹ converged to a
+saddle at four threads and to the minimum 0.8 mEh lower at one and two, and CeCl₃'s ROHF is
+a saddle 0.12 Eh above its minimum at every thread count. `stability="follow"` reaches the
+same minimum at every thread count. The check costs about as many Fock builds as a short
+second SCF — measured at +20 to +55 % of the SCF front end's CPU time — which is negligible
+beside any correlated calculation that starts from it. An RHF is not checked by default;
+`stability="check"` checks it, and `stability=False` switches the check off everywhere.
 
 `scf.stable` is `True`, `False`, or `None` (not measured) — ⚠ compare explicitly; `if not
 scf.stable` reads "never measured" as "unstable". External stability (RHF → UHF, real →
@@ -180,58 +191,6 @@ bohr**, and your geometry is in Angstrom — a coordinate copied out of the geom
 1.89× too far out, moves the point every orbital moment is defined about, and every number
 stays plausible. The bare form warns; the tagged forms say nothing.
 
-## Hyperfine nuclei: `hyperfine=`
-
-Names the nuclei whose **hyperfine field operator** is built at ingestion, in the same
-per-atom addressing as `basis` and `configuration` (element symbol, atom label, 1-based
-number; most specific wins):
-
-```python
-kuiva.ScalarSCF(mol, hyperfine={"Tb1": True})          # the most abundant isotope with I > 0
-kuiva.ScalarSCF(mol, hyperfine={"Dy": 163})            # a mass number, or "163Dy"
-kuiva.ScalarSCF(mol, hyperfine={"Cu": 63, "Cu2": 65})  # two atoms of one element, differing
-kuiva.ScalarSCF(atom, hyperfine=True)                  # a ONE-atom molecule only
-```
-
-Values are `True` (the most abundant isotope that has a moment — not simply the most
-abundant, since the commonest nuclide of carbon, oxygen and half the transition metals has
-`I = 0`), a mass number, an isotope label, or a
-`kuiva.util.nuclei.NuclearMoment(spin=…, g=…, quadrupole_barn=…)` for an isomer, a revised
-moment, or an element the curated table does not carry.
-
-⚠ **It is never a default and there is no "all magnetic nuclei".** One
-four-component-transformed operator is built and *stored* per nucleus, and a complex has
-dozens of `1`H, so a bare `True` on anything but a one-atom molecule is refused, as is a
-`"default"` key. Ghost atoms, unknown isotopes and `I = 0` are each refused by name.
-
-⚠ **These operators always carry the X2C picture change**, independently of
-`property_picture_change`, which keeps governing `mu` and `d` alone: the bare hyperfine
-operator is wrong by a factor of 4–10 wherever s character carries spin density
-[[209]](../../references.md#r209). That is the one place the "one flag governs both property
-operators" rule does not hold, and what replaces its guarantee is that every stored file
-states the treatment of **each operator family** separately.
-
-⚠ **Selecting a nucleus warns about what no later number can show.** The isotropic (contact)
-part of the coupling comes from core-s spin polarization, which a *valence* active space
-does not carry [[212]](../../references.md#r212). For a 4f ion that is minor — the orbital
-mechanism dominates — but for s/d spin density, for ligand nuclei and for spin-only ions
-(Gd(III), Eu(II), Mn(II)) the isotropic part is qualitatively wrong, by 25% and worse on
-transition metals. The remedy is core s shells in the active space, not a correction term.
-
-Three further approximations are recorded in every file rather than hidden: the
-transformation uses the **unperturbed** `X` and `R` [[205]](../../references.md#r205) rather
-than their response to the nuclear moment [[207]](../../references.md#r207), which is what
-makes the result an *operator* usable between different states; no two-electron picture
-change is applied to it; and the nuclear magnetization distribution is the nuclear *charge*
-distribution of the molecule's own nuclear model [[208]](../../references.md#r208). ⚠ The
-isotope chosen here does **not** change that Gaussian exponent, which comes from the integral
-library's main-isotope masses — recorded rather than reconciled.
-
-What the operators become downstream is the `[NUCLEI]` table and `T_<k>_u` blocks of
-**either** formatted product — [`PropertyDump`](PropertyDump.md) on the conventional-CI route
-and [`PseudospinExport`](PseudospinExport.md) on the tensor-network one, written under the
-same names, in the same units and with the same table by the same code. Neither has a switch
-of its own: naming the nuclei here *is* the request.
 
 ## Reference configurations: `configuration=`
 
@@ -277,6 +236,6 @@ basis.
 
 The spin-free route (`with_soc=False` vs `screening="none"`):
 [workflows](../../guide/workflows.md#turning-spin-orbit-coupling-off). Point-group symmetry
-and what it can and cannot promise: the symmetry method page (in preparation) and the
+and what it can and cannot promise: [symmetry](../../methods/symmetry.md) and the
 [CASSCF](CASSCF.md) page's per-irrep selection. `atomic_reference=True` feeds AVAS
 ([CASSCF](CASSCF.md)) and the atomic-reference charges ([Reference](Reference.md)).

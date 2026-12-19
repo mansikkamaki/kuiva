@@ -9,15 +9,6 @@ source setup.sh
 pytest                     # default suite: fast tests only (~8 min)
 pytest -m slow             # the slow tests (heavy-atom four-component solves; hours)
 pytest -m ''               # everything — budget >= 4 h and pipe through `tee`, never `tail`
-
-# The quantum-computing tests run under a DIFFERENT interpreter: Qiskit needs >= 3.10, so
-# external/venv_qc is its own venv from its own python. They are deselected from every
-# command above, and the repository root goes on PYTHONPATH so they test the working tree.
-PYTHONPATH=$PWD external/venv_qc/bin/python -m pytest -m qc
-
-# The rest of the kuiva/qc/ tests need no framework and run in the default suite above.
-# Under venv_qc they also check that the classical layers work on Python 3.10 + NumPy 2.x.
-PYTHONPATH=$PWD external/venv_qc/bin/python -m pytest tests/test_qc_*.py -m ''
 ```
 
 Long runs can replay recorded intermediate stages instead of recomputing them — see
@@ -39,11 +30,11 @@ cooled looks exactly like a run that is too big.
 * **Tier 2 — external cross-checks (OpenMolcas and DIRAC).** Run **once**, parsed into
   reference files committed under `tests/reference/`; thereafter the suite compares against
   the stored files and never re-runs the external code. The committed data — never a table in
-  prose — is the authority for any number.
-* **Tier 3 — tensor-network structure on polynuclear systems** for which no program can
-  produce a reference. Assertions are restricted to theorems and counting (Clebsch–Gordan
-  decompositions, Kramers parity, Lieb–Mattis, graph invariants) and, for three systems, the
-  experimentally established ground spin.
+  prose — is the authority for any number. ⚠ **The external side is sometimes the published
+  literature rather than a code run here** — the np¹ series' experimental ²P splittings
+  — and that is the better reference where it exists: an
+  atomic constant measured by atomic-beam or trapped-ion spectroscopy is not something this
+  project could regenerate, and it depends on none of the conventions under test.
 
 ⚠ A check whose two sides share an implementation cannot see an error in that implementation,
 however many digits it agrees to. Weigh a new check by what it can *fail on*, not by how
@@ -67,8 +58,7 @@ basis or geometry change fails *there* rather than intermittently somewhere else
 | Path | Role |
 |---|---|
 | `tests/generate/systems.py` | **One source of truth** for the test systems: geometries, charges, active spaces, state counts. Both tiers import it, so a Tier-2 system always has a scalar Tier-1 counterpart under the same key. |
-| `tests/generate/tier3_systems.py` | The same, for the Tier-3 tensor-network systems: paramagnetic centres, exchange graphs, the effective-spin-model ED. |
-| `tests/generate/*.py` | One generation script per committed reference (`tier1_pyscf`, `tier2_molcas`, `tier2_dirac`, `tier2_kuiva`, `x2camf_*`, `amf_*`, `nevpt2_*`, `tier3_invariants`, `crosscheck_external_basis`) plus benchmark/characterization scripts that write `temp/` rather than a reference (`bench_*`, `*_study`, `dlu_accuracy`, `cholesky_threshold`, `amf_open_shell_cost`, `spec_gaps_*`, `dmrg_memory_plan` — the last one samples peak RSS per phase of a tensor-network sweep against what the ledger declared, which is how the layer's largest array was found). Each script's docstring states what it produces, its cost, and its pinned comparison variables. |
+| `tests/generate/*.py` | One generation script per committed reference (`tier1_pyscf`, `tier2_molcas`, `tier2_dirac`, `tier2_kuiva`, `x2camf_*`, `amf_*`, `nevpt2_*`, `crosscheck_external_basis`) plus benchmark/characterization scripts that write `temp/` rather than a reference (`bench_*`, `*_study`, `dlu_accuracy`, `cholesky_threshold`, `amf_open_shell_cost`, `spec_gaps_*`). Each script's docstring states what it produces, its cost, and its pinned comparison variables. |
 | `tests/generate/progress.py` | Heartbeat reporting for long runs. Runs report on **themselves**; the checker uses the heartbeat file plus `/proc/<pid>` — never a process command line, which matches watcher shells as readily as the job. |
 | `tests/reference/*.json` | Committed reference data — the authority for every number. Regenerate only when a method changes fundamentally. |
 | `tests/stages.py` | Disk-stored intermediate stage checkpoints for the heavy tests, and the CLI that lists/purges them. |
@@ -77,17 +67,15 @@ basis or geometry change fails *there* rather than intermittently somewhere else
 | `tests/fockspace.py` | A brute-force second-quantization reference for SC-NEVPT2: dense ladder operators over a whole Fock space, sharing **no code** with `kuiva.pt`/`kuiva.rdm`/`kuiva.ci`. |
 | `tests/test_extras_*.py`, `tests/test_aoc_scf.py` | The `kuiva/extras/` special-purpose methods and the average-of-configuration reference they run on: configurations and shells, the radial extraction, the angular algebra, the spin–orbit constants, the driver and its stored file. Tier 0 throughout — closed-form angular identities, hydrogenic limits, and the configuration-average energy rebuilt from the extracted parameters as the mechanism test — plus negative controls that pin down what each diagnostic can and cannot fail on. |
 | `tests/test_ci_kramers.py` | The Kramers-restricted (time-reversal-adapted) CI, against the general complex path it is validated *against* rather than compared *to*. Tier 0 for the sign algebra (an explicit operator-string derivation sharing no line with the popcount arithmetic) and for `[H, T] = 0` **with a control that fails it**; Tier 1 for energies, RDMs and a phase-invariant reduction of the transition densities. The factor of two is pinned as an inequality on applications of `H`, **with its boundary** — it does not exist at two Kramers pairs, and a test that claimed otherwise would be asserting something false. |
-| `tests/test_symmetry.py` | Abelian double-group symmetry, end to end. Tier 0 for the label algebra and the stored character tables (row orthogonality, the boson/fermion grading, the spin-1/2 shift); Tier 0 for the **printed** characters against `tr U(g)` computed from the run's own AO operator matrices, which is what stops the printed conventions and the arithmetic from drifting apart; Tier 1 against **PySCF's own** `orbsym` on a molecule PySCF can label, and against a **dense diagonalization of the sector** — a reference sharing nothing with the sector solver, so it can fail on the new code alone. Plus the refusals (a group the geometry does not have, orbitals that are not symmetry-pure, an empty sector) and, marked slow, the masked CASSCF and the labelled tensor network against the exact CI. |
+| `tests/test_symmetry.py` | Abelian double-group symmetry, end to end. Tier 0 for the label algebra and the stored character tables (row orthogonality, the boson/fermion grading, the spin-1/2 shift); Tier 0 for the **printed** characters against `tr U(g)` computed from the run's own AO operator matrices, which is what stops the printed conventions and the arithmetic from drifting apart; Tier 1 against **PySCF's own** `orbsym` on a molecule PySCF can label, and against a **dense diagonalization of the sector** — a reference sharing nothing with the sector solver, so it can fail on the new code alone. Plus the refusals (a group the geometry does not have, orbitals that are not symmetry-pure, an empty sector) and, marked slow, the masked CASSCF against the unconstrained one. |
 | `tests/test_symmetry_nonabelian.py` | The **non-abelian classification** layer. Tier 0 for the group construction, against the theorems a finite group must satisfy — the double group is twice the point group, the characters are orthogonal both ways, `sum d^2` matches the order and half of it sits in the double-valued rows — which is what makes a *computed* character table as trustworthy as a printed one; the irrep **names** against the published tables, that being the one place a transcription belongs, in a test that can fail. Tier 0 for the general operator construction against the **landed abelian one** (two independent builds of the same `U(g)`, element for element) and for `U(g)` on a CI vector against `expm` of the one-body operator built from the determinant strings — two constructions with no line of code in common. Tier 1 for the multiplets of `N2+`, whose assignment is fixed by the spectroscopy of the molecule and by nothing in this program, plus the refusals: an active space the group takes states out of (which **degrades**, because a labelling may never break a run) and a state count that cuts a multiplet (which does not). |
 | `tests/test_symmetry_kramers.py` | The two symmetries **together**, which is the one file that owns the combination. Every case turns on one fact: time reversal *conjugates* an irrep label, so the indivisible unit of a Kramers-restricted per-irrep selection is a conjugate **pair** of sectors. Checked against the general path's own spectrum and its RDMs on the same states, with the pair degeneracy asserted at exactly zero; plus the refusals the combination adds, and the demonstration that the combined mode makes well posed a request the general path's state-averaging gate refuses. |
-| `tests/test_dmrg_checkpoint.py`, `tests/test_dmrg_extrapolate.py`, `tests/test_nevpt2_network.py` | The tensor-network production surface added in v0.29.0. The network-state checkpoint round-trips **bitwise** and its restart is a warm start whose losses degrade to a cold start with a warning; the bond-dimension series is reported exact when the truncation never bit and its extrapolate is never presented without the series; and the network-backed NEVPT2 provider is pinned primitive-by-primitive and class-by-class against the CI provider on a reference both represent exactly — with the partiality of its E2 (six of eight classes) asserted to be loud rather than absent. |
 | `tests/test_projection.py` | Carrying a converged orbital set from one basis set onto another (`kuiva.orth.project`), which is a feature whose every failure mode is silent: a wrong projection still delivers an orthonormal set of the right shape that starts a calculation which converges, and the only symptom is a run that takes longer. So the assertions are properties rather than outcomes — projecting a basis onto **itself** is the identity (the one case whose answer is known without trusting the module), orthonormality is checked in the **target's own** metric, Kramers pairing is checked as a coefficient identity needing no metric, the retained norm is recomputed independently from the two overlaps, the principal overlaps are shown invariant under a random unitary inside the active space, and the completed columns are checked to be the target's own lowest orbitals in energy order — that last being exactly what one wrong-signed comparison destroyed while changing no energy. Plus the refusals: a target too small to hold the active space, a linearly dependent projected block, a mismatched molecule, and the class-API combinations that would define a different calculation. |
 | `tests/test_scf_controls.py` | The molecular SCF's convergence controls, its orbital re-use and its non-convergence refusal. Four groups, each testing a mechanism rather than the observable it was found through: the **named-value checks**, because PySCF substitutes `minao` silently for an `init_guess` it does not know and a DIIS variant is a class assignment; the **starting guess**, asserted as `Tr(D S) = N` on both routes (a projector is not unitary, so the failure mode is a density with the wrong number of electrons in it, which a converged energy would not catch); **stability**, on a Ni atom whose ROHF converges cleanly onto a saddle point 0.30 Eh above the solution one rotation away, asserted as a *lower* energy rather than a flag; and the **refusal**, whose case (CrO from a one-electron guess) is measured not to converge at 100 cycles either, so it is a genuine failure and not a budget artefact. |
 | `tests/test_spin_assign.py` | `<S^2>` over CI states and the term assignment built on it. The load-bearing case is the **out-of-CAS-space** part of `S|I>`: a random unitary is applied to the spin operator so the orbital spaces are genuinely not spin-separable, and the result is compared against an explicit determinant-basis `S_k` over *every* orbital — a brute-force construction sharing no code with the implementation, which the correct value matches to 2e-16 and the uncorrected one misses by 93 % of itself. That gap is asserted as an inequality, so dropping the correction fails the test rather than quietly shrinking a number. The atoms are the physical checks: O `2p^4` spin-free must give integral `S(S+1)` (a requirement, not a tolerance) and B `2p^1` must come back `^2P_1/2` / `^2P_3/2` with `L` recovered as an integer from a g value carrying its own known 1e-3 error. The assignment's **refusals outnumber its successes**, deliberately — a crystal-field doublet, a spin-mixed block, a Landé-consistent but triangle-condition-violating `(L, S, J)`, a `J = 0` block, and two analyses blocked differently — because a labeller that always produces a label is the failure mode that matters. |
 | `tests/test_orbopt_kramers.py` | The Kramers constraint on the CASSCF rotation and the stability test that decides whether to keep it. The fast tests are all **mechanism**, because no cheap synthetic reproduces the drift or the instability (60 configurations tried): the packed projector against the matrix form, its odd complement, `exp` of an even generator preserving pairing while a general one destroys it, the time-odd Davidson against a dense diagonalization of the same restricted operator, the deterministic eigenvector sign, and one deterministic *model* of the drift. The one real instability — N₂ CAS(6,8), where the constraint stops 0.64 Eh above the answer — is a `slow` test, and it compares **converged** energies rather than trajectories because the unconstrained route there is a ridge. |
 | `tests/test_avas.py` | The AVAS active-space construction. Three invariances, each chosen because a plausible wrong implementation breaks exactly one: the SCF **density does not move** (which fails if the rotation is not confined to groups of equal occupation), **Kramers pairing survives** (which fails if the barred partners take `V` instead of `conj(V)` — asserted by showing the wrong form *does* break it while staying orthonormal, so the right form's success means something), and the projection eigenvalues **sum to the reference dimension**, which no threshold or ordering choice can satisfy by accident. Plus contiguity of the selected block, which is what the per-occupation ordering exists for, and the refusals: a threshold nothing clears, `max_pairs`, a shell the reference basis cannot supply, a missing atomic reference, and the stage-level combinations that would state the active space twice. |
-| `tests/test_autocas_targets.py`, `tests/test_autocas_multiplets.py`, `tests/test_autocas_centres.py`, `tests/test_autocas_candidates.py`, `tests/test_autocas_protocol.py` | **Automatic active-space selection.** The vocabulary round-trips (every spelling parses to its dataclass and writes itself back) and refuses what it must; the Hund floors are checked against tabulated free-ion ground terms and against the suite's own committed degeneracy patterns. Centre detection is tested through the two systems where one condition alone gives a well-formed calculation about nothing — `zn2p`, whose **filled** 3d is the most convincing centre in any population table, and `cecl3`, whose frontier orbitals clear the cut on the 5d as convincingly as on the 4f — plus the pooled case, which is the normal one for equivalent metals. The candidate constructors are compared against the committed `character=` spaces two ways, **which pairs** and **what they span**, because AVAS rotates and only the first is exact. The protocol's decisions run against a **scripted probe**, since what is under test is the conditional and not the pre-optimization: keep, drop, inconclusive, a failed probe, an over-budget class, a core that refuses. Three load-bearing negatives: the tie rule must not fire when there is no tie (reading a *selection order* as a spectrum once rounded every bounded count out to its whole pool), a budget must be re-evaluated at the filling it is asked about, and on `ti2cl6` the spectrum rule and an absolute entanglement cut must reach **different** answers about the bridge — a keep/drop rule whose two candidate implementations never disagree is not a rule anybody chose. |
-| `tests/test_state_window.py`, `tests/test_dmrg_window.py` | Selecting the states by an **energy cutoff** rather than a count. The rule is tested where it can be tested exactly — synthetic ascending spectra covering every branch (a cutoff on a gap, inside a cluster, chaining to the cap, spanning the space, Kramers pairs straddling the cutoff, the per-irrep merge, the dead band, the unit conversions) — and the ladder against a *dense* spectrum: on a space small enough to diagonalize, the count the solver resolves to must equal the count the same rule reads off `eigvalsh`, which is what gives a resolved count a target at all. The network file adds the three things that route does differently: the converged-network witness, the cold growth, and the two-site capacity that makes a window **refusable** on a topology too finely partitioned to hold a witness. The load-bearing negative is the generic-vector one — a ladder asked for its witness *without* generic starting vectors misses a sector it must find, so the guard is shown to be able to fail. |
+| `tests/test_state_window.py` | Selecting the states by an **energy cutoff** rather than a count. The rule is tested where it can be tested exactly — synthetic ascending spectra covering every branch (a cutoff on a gap, inside a cluster, chaining to the cap, spanning the space, Kramers pairs straddling the cutoff, the per-irrep merge, the dead band, the unit conversions) — and the ladder against a *dense* spectrum: on a space small enough to diagonalize, the count the solver resolves to must equal the count the same rule reads off `eigvalsh`, which is what gives a resolved count a target at all. The load-bearing negative is the generic-vector one — a ladder asked for its witness *without* generic starting vectors misses a sector it must find, so the guard is shown to be able to fail. |
 | `tests/test_*.py` | The suite. Each module's docstring states what it asserts, against what, and why that comparison can fail — read it before adding to the module. |
 
 ## The systems
@@ -117,53 +105,22 @@ ensemble and `tier1_pyscf.json` carries a separate `scalar_crosscheck` record.
 | `ti2cl6` | Ti₂Cl₆ | **multi-site**: two coupled d¹ centres, 100-state d¹⊗d¹ manifold | Molcas |
 | `ti2cl6_far` | Ti₂Cl₆ at 25 Å | **additivity**: the spectrum must factorise into local multiplets | Molcas |
 
+Beside the table sit isoelectronic series, each a controlled scan of one relativistic
+effect against `Z` with everything else held fixed — which is what no single atom can give.
+The **np¹ series** (`b`, `al`, `ga`, `in`, `tl`) scans the *Hamiltonian*: one valence p
+electron, so every g factor is analytic and the ²P splitting is the observable, checked
+against `EXPERIMENTAL_SPLITTING_CM`.
+⚠ Every series needs
+`active_skip_pairs`, and in every one the failure of forgetting it is silent: the selection lands
+on a core shell of the same `l`, the calculation converges, and the g values cannot tell —
+which is why each series carries a published number to check a result against.
+
 Ce/Yb are deliberately a particle–hole pair (1 electron vs 1 hole in the same 14 spinors) —
 that symmetry is what CI string-addressing bugs tend to break. The multi-site pair is d¹
 rather than f¹ so its references regenerate in CPU-minutes rather than CPU-hours; `ti2cl6_far`
 is a **singlet diradical** whose closed-shell SCF needs the second-order fallback (records
 carry `scf_second_order`).
 
-### Tier-3 systems
-
-| Key | System | Topology | Network it exercises |
-|---|---|---|---|
-| `mn3_linear` | Mn(II)₃ chain | path P3 | plain MPS — the baseline |
-| `dy2_n2rad` | Dy₂ + N₂³⁻ radical bridge | path P3, local dims (16, 2, 16) | MPS with **inhomogeneous** local dimensions |
-| `fe3_oxo` | [Fe₃(μ₃-O)] basic carboxylate | cycle C3 | minimal **frustrated** loop |
-| `fe4_star` | Fe₄ star SMM | star K(1,3) | **TTNS** — the minimal genuine tree |
-| `mn4ca_oec` | Photosystem II Mn₄CaO₅ | triangle + pendant | **hierarchical**: loop with a tree branch |
-| `fe4s4` | [4Fe-4S] ferredoxin cubane | complete graph K4 | PEPS-like; no ordering is short-ranged |
-| `cr8_ring` | Cr₈ AF ring | cycle C8 | periodic MPS / long-range bond |
-| `cr7ni_ring` | Cr₇Ni ring | cycle C8, one defect | same topology, different local quantum numbers |
-
-All are real structural motifs, truncated only where the truncation cannot change the magnetic
-topology; truncation never adds or removes a paramagnetic centre or an exchange pathway. Three
-carry experimental ground spins (`fe4_star` S = 5, `cr8_ring` S = 0, `cr7ni_ring` S = 1/2),
-which agree with Lieb–Mattis where it applies; the theorem helper returns `None` rather than a
-number when its hypotheses fail, and is cross-checked against dense ED of the effective spin
-model. A test asserts every Tier-3 system stays beyond the conventional-CI ceiling — if one
-ever becomes cheap enough to compute, it belongs in Tier 1/2 with a real reference.
-
-The network solver itself runs on these graphs: `tests/generate/tier3_systems.py` builds
-each system's effective Heisenberg model as the operator compiler's generic operator-sum
-input (one mode per centre, the local basis the `2S + 1` multiplet, the conserved label
-the total-`M` sector), and `tests/generate/dmrg_phase2.py` solves it with the same two-site
-sweep the ab initio path uses. The tests grade the **committed** state — its variational
-energy against dense ED (or a sparse Lanczos sector solve on the rings) and its total spin
-read from `<S^2>` against Lieb–Mattis and experiment — never the sweep's local eigenvalue,
-which on a three- or four-site network is exact at any cap. `fe4_star` runs on both
-topologies (the tree is exact at D = 6, the chain needs D = 11), the (16, 2, 16)
-ion–radical–ion model is exact at D = 16, and the ordering test asserts the mechanism that
-limits entanglement-driven ordering: a two-state bridge shares at most `ln 2` nats with
-either neighbour. The rings are in the slow suite.
-
-The same generator carries two *study* stages that are not tests and write nothing the suite
-reads: the 30-spinor three-site operator compiled and swept per node partition, and the
-CI-checkable multi-site bridge (the coupled `ti2cl6` dimer and the far `ti3f9_far` trimer,
-localized per centre on a site-blocked chain, few roots, a binding cap, a checkpoint/restart
-split on every point, forced environment paging and the weight-rule adaptive driver as
-control legs, and the local-multiplet model of each truncated state graded against the exact
-CI). Their records live under `temp/`; what they established is in the package's notes.
 
 ## Cross-code comparison
 
@@ -311,9 +268,9 @@ Hard-won and easy to re-lose:
 
 ## References for the validation tooling
 
-The user-facing `README.md` carries the citations for what **`kuiva` itself implements**; the
-ones below belong to software and theorems used *only* to produce or assert reference data,
-and they live here rather than there.
+The user-facing bibliography, `docs/references.md`, carries the citations for what **`kuiva`
+itself implements**; the ones below belong to what is used *only* to produce or assert
+reference data, and they live here rather than there.
 
 ### Reference-data programs (not `kuiva` dependencies)
 
@@ -328,7 +285,7 @@ and they live here rather than there.
   _Chem. Phys. Lett._ **251**, 365–371 (1996), DOI:10.1016/0009-2614(96)00119-4. Cholesky
   decomposition of the ERIs (`RICD`, used to keep the runs affordable): F. Aquilante,
   P.-Å. Malmqvist, T. B. Pedersen, A. Ghosh, B. O. Roos, _J. Chem. Theory Comput._ **4**, 694–702
-  (2008), DOI:10.1021/ct700263h. `SINGLE_ANISO` pseudospin/g-tensor extraction:
+  (2008), DOI:10.1021/ct700263h. `SINGLE_ANISO` g-tensor extraction:
   L. F. Chibotaru, L. Ungur, _J. Chem. Phys._ **137**, 064112 (2012), DOI:10.1063/1.4739763.
 - **DIRAC** (26.1) — four-component atomic references and 2c KRCI spin–orbit spectra. DIRAC
   (2026), written by H. J. Aa. Jensen, R. Bast, A. S. P. Gomes, T. Saue, L. Visscher _et al._,
@@ -363,32 +320,3 @@ and they live here rather than there.
 - **Diatomic equilibrium geometries** (HI, TlH). K. P. Huber, G. Herzberg, _Molecular Spectra and
   Molecular Structure IV: Constants of Diatomic Molecules_, Van Nostrand Reinhold (1979).
 
-### Theorems and molecules behind the Tier-3 suite
-
-Tier 3 rests on theorems and on experimentally established ground spins instead of a reference
-calculation. Each system is also cited at the point of use in `tests/generate/tier3_systems.py`.
-
-- **Lieb–Mattis theorem** — exact ground-state total spin of a bipartite Heisenberg
-  antiferromagnet. E. Lieb, D. Mattis, _J. Math. Phys._ **3**, 749–751 (1962),
-  DOI:10.1063/1.1724276.
-- **Kramers degeneracy.** H. A. Kramers, _Proc. Amsterdam Acad._ **33**, 959 (1930).
-- **Fe₄ star SMM** (`fe4_star`), experimental S = 5 — [Fe₄(OMe)₆(dpm)₆]. A.-L. Barra _et al._,
-  _J. Am. Chem. Soc._ **121**, 5302–5310 (1999), DOI:10.1021/ja9818755; A. Cornia _et al._,
-  _Angew. Chem. Int. Ed._ **43**, 1136–1139 (2004).
-- **Cr₈ ring** (`cr8_ring`), experimental S = 0 — [Cr₈F₈(O₂C^tBu)₁₆]. J. van Slageren _et al._,
-  _Chem. Eur. J._ **8**, 277–285 (2002).
-- **Cr₇Ni ring** (`cr7ni_ring`), experimental S = 1/2. F. K. Larsen _et al._, _Angew. Chem. Int. Ed._
-  **42**, 101–105 (2003), DOI:10.1002/anie.200390034; G. A. Timco _et al._, _Nat.
-  Nanotechnol._ **4**, 173–178 (2009), DOI:10.1038/nnano.2008.404.
-- **Basic iron(III) carboxylate triangle** (`fe3_oxo`). R. D. Cannon, R. P. White, _Prog. Inorg.
-  Chem._ **36**, 195–298 (1988), DOI:10.1002/9780470166376.ch3.
-- **[4Fe-4S] ferredoxin cluster** (`fe4s4`). H. Beinert, R. H. Holm, E. Münck, _Science_ **277**,
-  653–659 (1997), DOI:10.1126/science.277.5326.653. As a DMRG benchmark: S. Sharma,
-  K. Sivalingam, F. Neese, G. K.-L. Chan, _Nat. Chem._ **6**, 927–933 (2014),
-  DOI:10.1038/nchem.2041; Z. Li, S. Guo, Q. Sun, G. K.-L. Chan, _Nat. Chem._ **11**, 1026–1033
-  (2019), DOI:10.1038/s41557-019-0337-3.
-- **Photosystem II Mn₄CaO₅ cluster** (`mn4ca_oec`). Y. Umena, K. Kawakami, J.-R. Shen, N. Kamiya,
-  _Nature_ **473**, 55–60 (2011), DOI:10.1038/nature09913.
-- **N₂³⁻ radical-bridged Dy₂ SMM** (`dy2_n2rad`). J. D. Rinehart, M. Fang, W. J. Evans,
-  J. R. Long, _J. Am. Chem. Soc._ **133**, 14236–14239 (2011), DOI:10.1021/ja206286h;
-  _Nat. Chem._ **3**, 538–542 (2011), DOI:10.1038/nchem.1063.

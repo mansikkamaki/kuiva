@@ -1,8 +1,8 @@
 """The version number and the machinery that has to agree with it.
 
 `kuiva.__version__` is the single source of truth: `pyproject.toml` derives its version from
-it, the run banner prints it, and every stored product — checkpoints, the property dump, the
-pseudospin export — records it, where it is the only statement of which code produced a file
+it, the run banner prints it, and every stored product — checkpoints, the property dump
+— records it, where it is the only statement of which code produced a file
 that outlives the session.
 
 These tests are pure text and cost nothing, which is deliberate: the check has to run in the
@@ -66,8 +66,7 @@ def test_the_banner_prints_the_current_version_without_being_told():
 def test_stored_products_record_the_code_version():
     """A file that outlives the session says which code wrote it."""
     from kuiva.io import checkpoint
-    from kuiva.props import dump, pseudospin
+    from kuiva.props import dump
 
     assert checkpoint._kuiva_version() == kuiva.__version__
     assert dump._kuiva_version() == kuiva.__version__
-    assert pseudospin._kuiva_version() == kuiva.__version__

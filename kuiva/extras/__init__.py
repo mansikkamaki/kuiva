@@ -1,6 +1,6 @@
 """Special-purpose methods that are shipped and usable but are **not core functionality**.
 
-Kuiva's core is the relativistic multireference pipeline — X2C, CASSCF/DMRG, SC-NEVPT2, the
+Kuiva's core is the relativistic multireference pipeline — X2C, CASSCF, SC-NEVPT2, the
 property export. This package is where a self-contained method that is *useful beside* that
 pipeline lives without becoming part of it: something a user can run and rely on, described
 briefly in ``README.md`` and never at the level of a pipeline stage.
@@ -9,9 +9,9 @@ Three rules bind everything added here, and they are what keep a special-purpose
 becoming a hidden dependency of the calculation path:
 
 * **The dependency runs one way, asserted from the sources.** ``kuiva.extras`` imports from
-  the core packages; **nothing in the calculation path imports** ``kuiva.extras``. The same
-  discipline as :mod:`kuiva.qc` and for the same reason — a back-edge, even a convenience
-  re-export, would put a side feature between a user and their calculation.
+  the core packages; **nothing in the calculation path imports** ``kuiva.extras``, because a
+  back-edge, even a convenience re-export, would put a side feature between a user and their
+  calculation.
 * **A module here is self-contained.** It reaches core machinery through the same public
   interfaces any other caller would use, so removing the package would break nothing else.
 * **``import kuiva.extras`` stays cheap**: the names below resolve lazily (PEP 562), exactly

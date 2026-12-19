@@ -55,11 +55,6 @@ count while everything else scales with the active space -- so it is most of the
 everybody keeps. What that file does need is the CI vectors, because they are what lets the
 finished calculation be materialized without re-solving it from cold.
 
-A ``solver="dmrg"`` CASSCF checkpoints too, into **two** files: this same trajectory file
-(without CI vectors -- the network has none) and a sibling ``*.network.h5`` holding the
-network state itself, written rolling at the end of each completed sweep. A restart resumes
-the trajectory exactly and warm-starts the network from the sibling; example 4 shows the
-two files. Everything below is the conventional-CI route.
 
 ⚠ **Same energy, not the same bits.** The checkpoint restores the orbitals, the quasi-Newton
 curvature memory, the trust radius and the eigensolver's guess exactly. What it cannot

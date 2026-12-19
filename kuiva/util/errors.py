@@ -19,7 +19,7 @@ from __future__ import annotations
 
 
 class SolverFailure(RuntimeError):
-    """A CI or DMRG solve produced no usable answer at this point.
+    """A CI solve produced no usable answer at this point.
 
     Raised by an implementation when its own fallbacks are exhausted — an eigensolver that did
     not converge, an iteration cap hit, a space too small for the requested states. The

@@ -40,8 +40,7 @@ threshold amplifies noise by $`s^{-1/2}`$, and a cut *through* an exact degenera
 by the truncation threshold. One implementation of this rule (a shared grouping-and-cutting
 utility) serves the working basis and the four-component metric projection; the same
 discipline recurs, in its own terms, in the Cholesky pivoting below, the state-averaging
-gate ([casscf](casscf.md)), the network truncations ([dmrg](dmrg.md)) and the NEVPT2
-contraction ([nevpt2](nevpt2.md)). Inside an exactly degenerate block the eigenvectors
+gate ([casscf](casscf.md)) and the NEVPT2 contraction ([nevpt2](nevpt2.md)). Inside an exactly degenerate block the eigenvectors
 remain defined only up to a rotation — no convention can fix that, and nothing downstream
 may depend on it.
 

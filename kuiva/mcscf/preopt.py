@@ -3,15 +3,14 @@
 What this is for, and what it is not
 ------------------------------------
 The design asks for a cheap pre-optimization that rotates the raw spinor guess toward physical
-active orbitals *before* the real CASSCF or DMRG. It serves two purposes and it is judged
+active orbitals *before* the real CASSCF. It serves two purposes and it is judged
 only on those:
 
 1. **Which spinors are correlated** — natural spinors and their occupation numbers, so the
    active space can be chosen from a generous candidate set (:meth:`PreoptResult.
    suggest_active_space`).
 2. **How the correlated spinors are connected** — single-orbital entropies and mutual
-   information, which is what the DMRG tensor network is built from: orbital ordering now
-    and topology later.
+   information.
 
 **It is not a quantitative method and its total energy means nothing.** It is a truncated CI
 in a truncated space; the number it prints is above the CASSCF energy by an amount nobody
@@ -353,8 +352,7 @@ class SpaceSpectrumOracle:
     """:class:`~kuiva.util.window.SpectrumOracle` over a **fixed** determinant space.
 
     What an energy window's ladder drives on every route that diagonalizes a listed set of
-    determinants — the cheap CI's selected space and the sampled subspace of
-    :class:`kuiva.qc.sqd.SQDSolver` — so the two share one oracle rather than two.
+    determinants — the cheap CI's selected space.
 
     ⚠ **"The space is exhausted" is a complete verdict, not a reason to solve more.** The
     ladder clamps its rungs to the space size, so :func:`_solve`'s padding path (duplicated
@@ -793,7 +791,7 @@ class CheapCISolver:
 
 @dataclass
 class PreoptResult:
-    """Pre-optimized orbitals, plus what the active space and the tensor network need."""
+    """Pre-optimized orbitals, plus what the active space needs."""
 
     coeff: np.ndarray                     # (2*nao, n) spinor coefficients, natural in the active space
     spaces: OrbitalSpaces
@@ -807,11 +805,12 @@ class PreoptResult:
     history: List[float] = field(default_factory=list)
 
     def suggest_active_space(self, window: Tuple[float, float] = DEFAULT_OCCUPATION_WINDOW,
-                             entropy_threshold: float = 0.0) -> np.ndarray:
+                             entropy_threshold: float = 0.0,
+                             allow_degenerate_cut: bool = False) -> np.ndarray:
         """Active spinors worth keeping: fractionally occupied, optionally also entangled.
 
         Returns indices **into the current orbital set**, so the result is
-        directly usable as ``OrbitalSpaces.active`` for the real CASSCF or DMRG. A spinor at
+        directly usable as ``OrbitalSpaces.active`` for the real CASSCF. A spinor at
         occupation 1 or 0 carries no correlation and belongs in the inactive or virtual space;
         the entropy threshold is the sharper criterion of Stein & Reiher and is offered as an
         additional filter, off by default because it needs the same judgement call about where
@@ -846,11 +845,24 @@ class PreoptResult:
         keep = (occ > window[0]) & (occ < window[1])
         if entropy_threshold > 0.0:
             keep &= self.entropy > entropy_threshold
+        if not allow_degenerate_cut:
+            # ⚠ A window is a cut of the occupation spectrum, and orbitals of equal occupation
+            # are an arbitrary basis of their span: a window edge inside such a group keeps a
+            # roundoff-chosen part of it (kuiva.mcscf.casci.check_whole_groups states the
+            # rule). Equal values fall on the same side of a value cut, so only a group whose
+            # members straddle an edge within the grouping tolerance can trip this.
+            from ..util.degeneracy import split_groups
+            from .casci import DegenerateCutError
+            split = split_groups(occ, keep.astype(int))
+            if split:
+                raise DegenerateCutError(
+                    "the suggested active space cuts {} group(s) of equal orbital occupation "
+                    "({}); widen or narrow the window past the group, or pass "
+                    "allow_degenerate_cut=True".format(
+                        len(split), "; ".join("orbitals {} at {:.6f}".format(
+                            self.spaces.active[g].tolist(), float(occ[g[0]]))
+                            for g, _ in split)))
         return self.spaces.active[np.nonzero(keep)[0]]
-
-    def dmrg_ordering(self) -> np.ndarray:
-        """Fiedler ordering of the active spinors for the initial MPS."""
-        return fiedler_order(self.mutual_information)
 
 
 def repair_kramers_pairing(coeff_ao: np.ndarray, x_orth: np.ndarray, s_ao: np.ndarray,
@@ -912,12 +924,12 @@ def preoptimize(factors: ThreeIndexAO, h_ao: np.ndarray, c_spinor: np.ndarray,
 
     This is the pre-optimization entry point, and it is deliberately a thin composition: the cheap CI is
     handed to :func:`kuiva.mcscf.orbopt.optimize_orbitals` as its ``ci_solver`` callback, so
-    the orbital optimization here is *the same code* that a CASSCF or a DMRG-CASSCF will use
-. Swapping the callback is the only difference between them.
+    the orbital optimization here is *the same code* that a CASSCF will use. Swapping the
+    callback is the only difference between them.
 
     The active-space orbitals are finally rotated to **natural spinors**, which fixes the
     otherwise arbitrary basis inside the active space, orders it by occupation, and is the
-    form both consumers (CASSCF start, network seed) want.
+    form its consumers (the CASSCF start) want.
 
     **The optimizer defaults differ from the general ones on purpose:** ``mode="quasi-newton"``
     and a loose ``conv_grad`` of 1e-3. A pre-optimizer is not trying to find a stationary
@@ -1027,7 +1039,7 @@ def preoptimize(factors: ThreeIndexAO, h_ao: np.ndarray, c_spinor: np.ndarray,
     # optimizer's last call. Two reasons, and each is enough on its own. Orbital entropies are
     # properties of a *mode partition*, so they are only meaningful in the basis they are
     # measured in, and the basis that matters is the one handed downstream — reporting them
-    # from the pre-rotation basis would give the DMRG an ordering for a basis it never sees.
+    # from the pre-rotation basis would give a consumer an ordering for a basis it never sees.
     # And the optimizer's last solve is at whatever point it evaluated last, which after a
     # *rejected* step is a trial point that was thrown away; analysing that is analysing
     # orbitals nobody receives. One extra solve, seconds, and it makes the returned
@@ -1058,7 +1070,8 @@ def preoptimize(factors: ThreeIndexAO, h_ao: np.ndarray, c_spinor: np.ndarray,
                           mutual_information=info, energy=opt.energy,
                           converged=opt.converged, history=opt.history)
     if report:
-        keep = result.suggest_active_space()
+        # A count for the report, not a selection: the check belongs to whoever selects.
+        keep = result.suggest_active_space(allow_degenerate_cut=True)
         lo, hi = DEFAULT_OCCUPATION_WINDOW
         in_window = orbital_occ[(orbital_occ > lo) & (orbital_occ < hi)]
         out.entry(log, "suggested active spinors", int(keep.size), "",

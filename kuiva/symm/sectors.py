@@ -204,41 +204,6 @@ class SectorTable:
             self.group.name, self.n_sectors, self.sector_of.size)
 
 
-def mode_bases(labels, group: Group):
-    """Per-spinor :class:`~kuiva.dmrg.ttno.ModeBasis` widened by the irrep labels.
-
-    Mode ``m`` is empty (``N = 0``, identity label) or occupied (``N = 1``, label of spinor
-    ``m``), so the network's conserved quantum number becomes ``(N, m_1, ..., m_k)`` and a
-    sweep cannot leave the sector by construction — the ``QuantumNumber`` widening the
-    tensor-network layer was designed for, used as designed.
-
-    ⚠ The cyclic components carry their **moduli** (:class:`kuiva.dmrg.block.QuantumNumber`).
-    A finite cyclic group is not a subgroup of the integers, and a label added without its
-    modulus drops Hamiltonian terms that are perfectly legal — Hermitian, correctly labelled
-    and missing.
-
-    Imported here rather than at module scope so ``import kuiva.symm`` does not drag the
-    tensor-network layer in: the dependency runs symm -> nothing, and this is the one place a
-    consumer's type is constructed on its behalf.
-    """
-    from ..dmrg.block import QuantumNumber
-    from ..dmrg.ttno import ModeBasis
-    lab = np.atleast_2d(np.asarray(getattr(labels, "labels", labels), dtype=int))
-    moduli = (None,) + tuple(int(m) for m in group.moduli)
-    empty = QuantumNumber(*([0] * (group.width + 1)), moduli=moduli)
-    return {m: ModeBasis(2, (empty, QuantumNumber(*([1] + [int(x) for x in row]),
-                                                  moduli=moduli)))
-            for m, row in enumerate(lab)}
-
-
-def sector_charge(sector, group: Group, n_elec: int):
-    """The tensor-network target charge of ``n_elec`` electrons in one irrep."""
-    from ..dmrg.block import QuantumNumber
-    label = group.label_of(sector)
-    moduli = (None,) + tuple(int(m) for m in group.moduli)
-    return QuantumNumber(*([int(n_elec)] + [int(x) for x in label]), moduli=moduli)
-
-
 #: Relative breach of sector conservation the integrals may show before a sector-blocked
 #: solve is refused.
 #:
@@ -328,6 +293,6 @@ def resolve_state_request(request, table: SectorTable) -> "List[Tuple[Tuple[int,
 
 
 __all__ = ["SECTOR_TOL", "SectorTable", "assert_sector_symmetry",
-           "determinant_labels", "determinant_labels_gb", "mode_bases",
+           "determinant_labels", "determinant_labels_gb",
            "resolve_state_request", "sector_index_gb",
-           "sector_charge", "sector_violation"]
+           "sector_violation"]

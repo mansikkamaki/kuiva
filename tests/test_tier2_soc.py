@@ -377,10 +377,9 @@ def test_far_dimer_factorises_into_local_multiplets(molcas):
     spectrum must be exactly the tensor product of two 10-state local multiplets: every level
     is ``E_A + E_B`` and every degeneracy is a product of local degeneracies.
 
-    This is the sharpest available check of the local-multiplet picture that
-    ``dmrg/manifold.py`` is built on, and of size consistency - and it costs no more
-    than the coupled dimer. If a future multi-site implementation gets local multiplets wrong,
-    it fails here first.
+    This is the sharpest available check of the local-multiplet picture
+    and of size consistency - and it costs no more than the coupled dimer. If a future
+    multi-site implementation gets local multiplets wrong, it fails here first.
     """
     rec = _ok(molcas, "ti2cl6_far")
     assert rec["n_soc_states"] == 100, "expected 10 x 10 local-multiplet product states"
@@ -825,14 +824,3 @@ def test_kuiva_record_still_reproduces():
         assert a["g_values"] == pytest.approx(b["g_values"], abs=1e-3)
 
 
-def test_kuiva_multisite_local_multiplets():
-    """Kuiva's multi-site manifold machinery against the ti2cl6_far factorisation.
-
-    ⚠ This ran, and its numbers are recorded: the far
-    dimer's 100-state manifold factorizes to 0.0011 cm^-1 against the same-integral CI.
-    It stays skipped here because it is a multi-hour ab initio run, not a suite test —
-    ``tests/generate/manifold_ladder.py`` is its generator and
-    ``tests/reference/manifold_ladder.json`` its record.
-    """
-    pytest.importorskip("kuiva.dmrg.manifold")
-    pytest.skip("multi-hour generator run; see tests/generate/manifold_ladder.py")

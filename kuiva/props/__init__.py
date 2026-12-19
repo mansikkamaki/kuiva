@@ -16,9 +16,6 @@
 * ``assign.py`` — a ``^{2S+1}L_J`` label per block, offered with the evidence behind it and
   withheld where the evidence does not add up. ⚠ Inference, never a computed quantity: it has
   its own report and never enters a state table or a stored file.
-* ``pseudospin.py`` — the multi-site counterpart of ``dump.py``: pseudospin assignment of
-  the local-multiplet model and the formatted file the external Ouluspin code
-  reads. Validation goes through ``multiplet.py``'s invariants, exactly like the dump.
 
 ``population.py`` and ``molden.py`` are the two halves of "is this active space the one I
 meant?", and they share the invariance discipline every module here follows: an individual
@@ -32,18 +29,18 @@ from .molden import MoldenOrbital, SpinorMoldenReport, write_molden, write_spino
 from .multiplet import (
     AXIS_DEFINED_RTOL, G_ELECTRON, HARTREE_TO_CM, PSEUDO_DOUBLET_HINT_CM, Multiplet,
     analyse_spectrum,
-    axis_is_defined, block_collinearity, block_cross_tensor, block_dipole_tensor,
-    block_hyperfine_tensor, block_line_strengths, block_moment_tensor,
+    axis_is_defined,
+    block_dipole_tensor,
+    block_line_strengths, block_moment_tensor,
     block_operator_tensor, degeneracy_pattern, degenerate_blocks,
     g_determinant_sign, lande_g, magnetic_moment_matrices, multiplet_g_axes,
-    multiplet_g_values, multiplet_hyperfine_values, spectrum_line_strengths,
+    multiplet_g_values,
+    spectrum_line_strengths,
 )
 from .population import (
     AtomicPopulations, AtomicReferenceCharges, OrbitalPopulations, atomic_populations,
     atomic_reference_charges, lowdin_analysis, orbital_populations,
 )
-from .pseudospin import (PseudospinModel, PseudospinSite, assign_pseudospin,
-                         pseudospin_from_model, read_pseudospin, write_pseudospin)
 from .spin import SpinAnalysis, spin_analysis, spin_from_s_squared, spin_squared_states
 
 __all__ = [
@@ -51,8 +48,6 @@ __all__ = [
     "inactive_moment", "state_operator_matrices", "write_dump", "read_dump",
     "G_ELECTRON", "HARTREE_TO_CM", "Multiplet", "analyse_spectrum", "block_moment_tensor",
     "block_operator_tensor", "block_dipole_tensor", "block_line_strengths",
-    "block_hyperfine_tensor", "block_cross_tensor", "block_collinearity",
-    "multiplet_hyperfine_values",
     "spectrum_line_strengths",
     "degeneracy_pattern", "degenerate_blocks", "lande_g", "magnetic_moment_matrices",
     "multiplet_g_values",
@@ -61,8 +56,6 @@ __all__ = [
     "atomic_populations", "atomic_reference_charges", "lowdin_analysis",
     "orbital_populations",
     "MoldenOrbital", "SpinorMoldenReport", "write_molden", "write_spinor_molden",
-    "PseudospinModel", "PseudospinSite", "assign_pseudospin", "pseudospin_from_model",
-    "read_pseudospin", "write_pseudospin",
     "SpinAnalysis", "spin_analysis", "spin_from_s_squared", "spin_squared_states",
     "Assignment", "TermAssignment", "assign_terms", "term_letter",
 ]

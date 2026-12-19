@@ -60,7 +60,9 @@ def n2_labelled():
     # screening="none": the symmetry work changes no scalar quantity, so the four-component
     # atomic solve the default would pay for is pure cost here.
     reference = spinor_reference(molecule, screening="none", memory_gb=6.0)
-    space = active_space_for(reference, active=list(range(8, 16)), n_active_elec=6)
+    # 8..17 keeps the pi_u and pi_g pairs whole; a window holding one pi_g member is refused,
+    # since which member the eigensolver returns is a roundoff choice.
+    space = active_space_for(reference, active=list(range(8, 18)), n_active_elec=6)
     ints = CASIntegrals.build(reference.factors, reference.h_one_electron(),
                               reference.spinors_in_ao(), space.spaces,
                               e_nuc=reference.data.e_nuc)
@@ -83,7 +85,9 @@ def test_a_combined_solve_reproduces_the_general_sector_spectrum(n2_labelled):
     they are reached."""
     h, eri, labels = n2_labelled
     group = labels.group
-    reference = _solver(labels, n_states=16)
+    # Enough general roots that every sector pair has the four the comparison takes: in the
+    # ten-spinor space the lowest 16 hold only two states of the 1E1/2g pair.
+    reference = _solver(labels, n_states=48)
     plain = reference.solve_active(h, eri)
     table = reference._sectors
     for label in table.sectors:
@@ -136,20 +140,27 @@ def test_the_rdms_and_the_energy_agree_with_the_general_path(n2_labelled):
     pairs ``d(2-RDM)`` swings 1.8e-10 … 8.4e-10 with nothing but BLAS reduction order, up to
     **7x larger** than the 1-RDM error beside it. At four pairs the boundary gap is 3.6e-02 Eh,
     the two-particle error *equals* the one-particle error (6.1e-11 … 1.9e-10 over one to eight
-    threads — pure rounding), and the tolerance below is unchanged. Tightening the Davidson
-    criterion does nothing: both solves are already converged past 1e-12, so this was never a
-    convergence question.
+    threads — pure rounding), and the tolerance below is unchanged.
+
+    ⚠ **Both solves run at ``conv_tol=1e-10``, because 1e-9 is finer than the default
+    guarantees.** In the ten-spinor space (the eight-spinor window cut the pi_g pair and is
+    refused now) the restricted solve at the default residual tolerance 1e-8 reproduces a
+    dense diagonalization's density only to 0.6e-9 … 1.5e-9 — deterministic per thread count,
+    straddling the bound — while at 1e-10 both routes sit at the 2e-11 … 6e-11 rounding floor
+    at one, two and four threads. This test is about the solver contract, not the default
+    convergence criterion, so it states the criterion it needs.
     """
     h, eri, labels = n2_labelled
     n_pairs, n_sel = 4, 8
-    combined = _solver(labels, n_states={"1E1/2u": n_pairs}, kramers="restricted")
+    combined = _solver(labels, n_states={"1E1/2u": n_pairs}, kramers="restricted",
+                       conv_tol=1.0e-10)
     result = combined.solve_active(h, eri)
     # The general path's own states, restricted to the same conjugate pair of sectors and
     # averaged with the same equalized weights. ⚠ A state-averaged density over *complete*
     # degenerate blocks is invariant under the rotation the eigensolver chose inside them,
     # which is what makes this comparison meaningful at all.
     from kuiva.rdm.rdm import cas_rdms
-    general = _solver(labels, n_states=16, kramers="general")
+    general = _solver(labels, n_states=48, kramers="general", conv_tol=1.0e-10)
     plain = general.solve_active(h, eri)
     table = general._sectors
     group = labels.group

@@ -1,23 +1,16 @@
 """The class API (kuiva/interface/stages.py): the uniform stage contract, end to end.
 
-Covers the three calculation shapes the layer was designed on (the class-API design scope),
+Covers the calculation shapes the layer was designed on (the class-API design scope),
 on the cheapest system that exhibits each structure:
 
 * conventional-CI CASSCF + property dump — B (2p^1), whose ground j = 1/2 doublet has the
   **analytic** Lande factor g = 1 - (g_e - 1)/3 = 0.66589, a target no convention of any
   code can move;
-* CASSCF + SC-NEVPT2 + the corrected (hybrid-protocol) dump on the same reference;
-* DMRG-CASSCF + the pseudospin export, whose g values **and hyperfine field** must agree
-  with the dump's phase-invariant reductions — two independent property routes to one set of
-  invariants. The hyperfine half is the sharper half of that claim: it travels through the
-  TTNO on one route and through CI transition densities on the other, and the ``|A|`` values
-  and the mixed ``Tr_b(mu.T)`` invariant are the only comparable quantities.
+* CASSCF + SC-NEVPT2 + the corrected (hybrid-protocol) dump on the same reference.
 
 Tolerances: state degeneracies inside a Kramers doublet are asserted at 1e-10 Eh (the
-general path's measured splitting is 1e-15..1e-13 Eh); CI-vs-DMRG energies at 1e-8 Eh
-; g against Lande at 2e-3 on a term-complete average (see below);
-dump-vs-pseudospin g at 1e-6 and |A| at 1e-6 relative (same states, two contractions;
-measured 2e-12).
+general path's measured splitting is 1e-15..1e-13 Eh);
+g against Lande at 2e-3 on a term-complete average (see below).
 
 ⚠ **A g value may only be asserted against Lande on an average over the WHOLE term**, which
 is why ``cas_term`` exists beside ``cas``. Averaging the j = 1/2 doublet alone is a complete
@@ -26,8 +19,8 @@ ensemble the term's symmetry leaves invariant, so the residual anisotropy is wha
 run's rounding noise made it: measured on this system as **6.6e-4 under one BLAS and 3.9e-2
 under another**, from SCF energies agreeing to 1e-11. Over all six roots the same quantity is
 6.5e-4 and 3.6e-5, an order inside the band. The two-root fixtures stay because the claims
-they carry — the stage contract, solver agreement, restart, the two property routes agreeing
-with each other — are indifferent to it; only the analytic-target claim is not.
+they carry — the stage contract, solver agreement, restart
+— are indifferent to it; only the analytic-target claim is not.
 
 ⚠ **The slide needs a seed, and that is what decides which fixture may be a two-root one.**
 Started from the canonical (spherical) orbitals there is no pairing defect to amplify and the
@@ -43,8 +36,7 @@ import pytest
 import kuiva
 import kuiva.util.deadline
 from kuiva.interface.stages import (CASCI, CASSCF, CheapCI, NEVPT2, PropertyDump,
-                                    PseudospinExport, Reference, ScalarSCF)
-from kuiva.props.multiplet import block_collinearity
+                                    Reference, ScalarSCF)
 
 G_E = 2.00231930436256
 G_LANDE = {2: 1.0 - (G_E - 1.0) / 3.0,              # p^1, j = 1/2, with the real g_e
@@ -65,14 +57,8 @@ def scf():
     # screening="none": the 2e-SOC picture change is pure cost on every assertion here
     # (pytest may not depend on a warm AMF cache); the 1e SOC stays on, which is
     # what the g values need.
-    #
-    # hyperfine={"B": 11}: the two property routes have to agree on the hyperfine field as
-    # well as on g, and this is the one fixture both of them are built from. It costs one
-    # picture-changed AO operator on a 14-function basis -- no atomic solve is involved --
-    # and it makes every file written below carry a [NUCLEI] table, which is the point:
-    # naming the nuclei at ingestion IS the request, on either route.
-    return ScalarSCF(boron(), memory_gb=4.0, screening="none",
-                     hyperfine={"B": 11}).run()
+    return ScalarSCF(boron(), memory_gb=4.0,
+                     screening="none").run()
 
 
 @pytest.fixture(scope="module")
@@ -94,10 +80,6 @@ def cas_term(ref):
                   report=False).run()
 
 
-@pytest.fixture(scope="module")
-def cas_dmrg(ref):
-    return CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1, n_states=2,
-                  solver="dmrg", solver_options=dict(max_bond=16), report=False).run()
 
 
 # --- the uniform contract --------------------------------------------------------------------
@@ -196,70 +178,8 @@ def test_nevpt2_stage(cas, tmp_path):
     assert np.allclose(dump.matrices.energies, np.asarray(pt.total_energies, dtype=float))
 
 
-def test_nevpt2_on_a_network_reference_is_loudly_partial(cas, cas_dmrg, kuiva_caplog):
-    """The network route reaches NEVPT2 through the provider seam — six of eight classes,
-    and the partiality is visible everywhere it could mislead."""
-    pt_ci = NEVPT2(cas, report=False).run()
-    pt_net = NEVPT2(cas_dmrg, report=False).run()
-    assert pt_ci.result.complete
-    assert not pt_net.result.complete
-    assert pt_net.result.missing == ("Sr", "Si")
-    assert any("PARTIAL" in r.getMessage() for r in kuiva_caplog.records)
-    # same molecule, independently converged orbitals: the six served classes agree to
-    # how well the two CASSCFs agree, far tighter than any physical statement
-    served = [n for n in pt_ci.class_energies if n not in ("Sr", "Si")
-              and np.all(np.isfinite(pt_ci.class_energies[n]))]
-    assert len(served) == 6
-    for name in served:
-        assert np.max(np.abs(pt_ci.class_energies[name]
-                             - pt_net.class_energies[name])) < 5e-6, name
-    ci_six = sum(pt_ci.class_energies[n] for n in served)
-    assert np.max(np.abs(pt_net.e2 - ci_six)) < 5e-6
 
 
-# --- shape 3: DMRG-CASSCF + pseudospin export ------------------------------------------------
-
-def test_dmrg_casscf_matches_ci(cas, cas_dmrg):
-    assert cas_dmrg.converged
-    assert np.max(np.abs(cas.energies - cas_dmrg.energies)) < E_TOL
-    assert cas_dmrg.solver.last.max_bond_dim <= 16
-
-
-@pytest.fixture(scope="module")
-def cas_dmrg_term(ref):
-    # the whole ^2P term on the network route, for the analysis-layer parity tests: the
-    # term-complete average is what makes the g evidence (and hence the labels) exact.
-    # Three modes per node, deliberately: this six-root average spans the ENTIRE
-    # CAS(1, 6) space, and on any finer bipartition some two-site window cannot hold all
-    # six roots — which the solver rightly refuses rather than truncating the ensemble.
-    from kuiva.dmrg import NetworkGraph
-    graph = NetworkGraph(2, [(0, 1)], contents=[(0, 1, 2), (3, 4, 5)])
-    return CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1, n_states=6,
-                  solver="dmrg", solver_options=dict(max_bond=16), graph=graph,
-                  report=False).run()
-
-
-def test_dmrg_spin_analysis_matches_ci(cas_term, cas_dmrg_term):
-    """``<S^2>`` per block, network route against CI route — one implementation of the
-    out-of-space correction, two implementations of the in-space square."""
-    ci = cas_term.spin_analysis()
-    net = cas_dmrg_term.spin_analysis()
-    assert [n for _, n in net.blocks] == [n for _, n in ci.blocks] == [2, 4]
-    # one electron: <S^2> = 3/4 exactly, with SOC on, on both routes
-    assert np.allclose(net.block_s_squared, 0.75, atol=1e-6)
-    assert np.max(np.abs(net.block_s_squared - ci.block_s_squared)) < 1e-5
-    assert net.has_soc
-    assert 0.0 < net.leakage < 1e-2                      # orbitals, not the CI method
-
-
-def test_dmrg_assignment_offers_the_lande_labels(cas_dmrg_term):
-    """The same three-way inference as the CI route (dimension, <S^2>, inverted Lande g),
-    with every piece of evidence contracted through the network."""
-    assignment = cas_dmrg_term.assign(report=False)
-    assert assignment.has_soc
-    assert assignment.labels() == ("^2P_1/2", "^2P_3/2")
-    assert [t.size for t in assignment.terms] == [2, 4]
-    assert [t.j for t in assignment.terms] == [0.5, 1.5]
 
 
 # --- materializing finished stages from their checkpoints ---------------------------------
@@ -385,177 +305,6 @@ def test_a_nevpt2_restart_finishes_an_interrupted_table(ref, cas_term, tmp_path)
     assert read_nevpt2_checkpoint(path).complete
 
 
-def test_dmrg_needs_max_bond(ref):
-    with pytest.raises(ValueError, match="max_bond"):
-        CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1, solver="dmrg")
-
-
-def test_dmrg_checkpoint_and_restart(ref, cas_dmrg, tmp_path):
-    """The interim DMRG checkpoint: the ordinary trajectory file, written and resumed.
-
-    The trajectory file carries the orbitals, RDMs and optimizer state and deliberately
-    **no** CI vectors and no state energies — a ``SweepResult`` has neither, and the
-    checkpoint layer records nothing rather than storing a different quantity under
-    those names. The network state goes to the sibling ``*.network.h5`` file, rolling,
-    and the restart picks both up: the trajectory exactly, the network as a warm start.
-    """
-    from kuiva.dmrg.checkpoint import network_state_path, read_network_state
-    from kuiva.io.checkpoint import read_checkpoint
-
-    path = tmp_path / "b_dmrg.h5"
-    stopped = CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1, n_states=2,
-                     solver="dmrg", solver_options=dict(max_bond=16), max_iter=2,
-                     checkpoint=path, checkpoint_options=dict(min_interval=0.0),
-                     report=False).run()
-    assert path.exists()
-    assert stopped.checkpoint_path == str(path)
-    chk = read_checkpoint(path)
-    assert chk.ci_vectors is None
-    assert chk.state_energies.size == 0
-    assert chk.space_key is not None and chk.space_key.startswith("dmrg:")
-    network = network_state_path(path)
-    assert stopped.network_checkpoint_path == str(network)
-    assert network.is_file()
-    _, meta = read_network_state(network)
-    assert meta["space_key"] == chk.space_key
-    # the restart takes its active space from the file (giving none is the point)
-    resumed = CASSCF(ref, restart=path, n_states=2, solver="dmrg",
-                     solver_options=dict(max_bond=16), max_iter=60, report=False).run()
-    assert resumed.converged
-    assert abs(resumed.energy - cas_dmrg.energy) < E_TOL
-
-
-def test_a_windowed_dmrg_restart_takes_its_count_from_the_file(ref, tmp_path):
-    """⚠ Same rule as on the conventional-CI route, and it has to be: the count comes from
-    the **file** and the window is what is compared, because the interrupted calculation ran
-    at one count and re-resolving here could pick another. A changed cutoff is a different
-    calculation and is refused."""
-    from kuiva.dmrg import NetworkGraph
-    from kuiva.io.checkpoint import (STATE_AVERAGE_KEY, read_checkpoint,
-                                     state_average_window)
-
-    graph = NetworkGraph(2, [(0, 1)], contents=[(0, 1, 2), (3, 4, 5)])
-    window = kuiva.EnergyWindow(5.0, manifold_gap=1.0)
-    options = dict(solver="dmrg", solver_options=dict(max_bond=16), graph=graph,
-                   report=False)
-    path = tmp_path / "b_dmrg_window.h5"
-    stopped = CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
-                     n_states=window, max_iter=2, checkpoint=path,
-                     checkpoint_options=dict(min_interval=0.0), **options).run()
-    assert not stopped.converged and stopped.n_states == 2
-    stored = read_checkpoint(path)
-    assert state_average_window(stored.metadata[STATE_AVERAGE_KEY]) == window
-
-    resumed = CASSCF(ref, restart=path, n_states=window, max_iter=60, **options).run()
-    assert resumed.converged and resumed.n_states == 2
-    with pytest.raises(ValueError, match="different calculation"):
-        CASSCF(ref, restart=path, n_states=kuiva.EnergyWindow(900.0), **options).run()
-
-
-def test_dmrg_restart_with_a_different_state_average_is_refused(ref, tmp_path):
-    path = tmp_path / "b_dmrg_sa.h5"
-    CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1, n_states=2,
-           solver="dmrg", solver_options=dict(max_bond=16), max_iter=1,
-           checkpoint=path, checkpoint_options=dict(min_interval=0.0),
-           report=False).run()
-    with pytest.raises(ValueError, match="state average"):
-        CASSCF(ref, restart=path, n_states=3, solver="dmrg",
-               solver_options=dict(max_bond=16), report=False).run()
-
-
-def test_dmrg_restart_refuses_the_adaptive_driver(ref, tmp_path):
-    path = tmp_path / "x.h5"
-    path.touch()
-    with pytest.raises(ValueError, match="frozen-chart"):
-        CASSCF(ref, restart=path, n_states=2, solver="dmrg",
-               solver_options=dict(max_bond=16, adaptive=True))
-    with pytest.raises(ValueError, match="frozen-chart"):
-        CASSCF(ref, restart=path, n_states=2, solver="dmrg",
-               solver_options=dict(max_bond=16, bond_steps=[8, 16]))
-
-
-def test_graph_needs_the_dmrg_solver(ref):
-    with pytest.raises(ValueError, match="solver='dmrg'"):
-        CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
-               graph="mutual-information")
-
-
-def test_property_dump_refuses_a_network_reference(cas_dmrg, tmp_path):
-    with pytest.raises(ValueError, match="[Pp]seudospin"):
-        PropertyDump(cas_dmrg, tmp_path / "x.props")
-
-
-def test_pseudospin_export_agrees_with_the_dump(cas, cas_dmrg, tmp_path):
-    from kuiva.props.pseudospin import read_pseudospin
-
-    psd = PseudospinExport(cas_dmrg, tmp_path / "b.psd", rule="dimension", dims=2,
-                           report=False).run()
-    (site_g,) = psd.g_values
-    # ⚠ The claim here is that two independent property routes (CI transition densities vs
-    # network contraction) reduce the *same states* to the same phase-invariant quantity --
-    # not that the quantity is Lande's. These fixtures average the j = 1/2 doublet alone, so
-    # their anisotropy is machine-dependent (module docstring); the analytic target is
-    # asserted on cas_term, where the ensemble makes it well defined.
-    dump = PropertyDump(cas, tmp_path / "b.props", report=False).run()
-    (doublet,) = dump.matrices.analyse()
-    assert doublet.size == 2 and len(site_g) == 3
-    assert max(abs(a - b) for a, b in zip(sorted(site_g), sorted(doublet.g_values))) < 1e-6
-
-    back = read_pseudospin(psd.path)
-    assert [tuple(row) for row in back["basis"]] == [(-1,), (1,)]
-    assert "hamiltonian" in psd.model.provenance
-
-    # ⚠ **And the same two routes on the hyperfine field**, which is the part of this claim
-    # that no g value can carry: the network route contracts T onto the model space through
-    # the TTNO, the CI route contracts it against transition densities, and the only
-    # comparable quantity is the phase-invariant reduction. |A| is quadratic and isotope
-    # dependent, so it is taken at the isotope the [NUCLEI] table names -- the same table in
-    # both files, written by the same code.
-    assert psd.model.hyperfine_labels == ("B1",) == dump.matrices.hyperfine_labels
-    assert psd.model.nucleus("B1")["label"] == dump.matrices.nucleus("B1")["label"] == "11B"
-    # 2 electronic states x (2I+1 = 4) for 11B; reported, never refused -- Kuiva does not
-    # form the electron-nuclear product space.
-    assert psd.model.product_dim() == 8
-    assert back["header"]["product_dim"] == "8"
-    for k, axis in enumerate("xyz"):
-        assert np.array_equal(back["matrices"]["T_B1_" + axis],
-                              psd.model.hyperfine["B1"][k])
-
-    g_n = float(psd.model.nucleus("B1")["g"])
-    net = _principal_a(psd.model.analyse()[0], g_n)
-    ci = _principal_a(doublet, g_n)
-    assert min(ci) > 100.0                      # MHz: a real coupling, not a rounding artefact
-    # the same band the g comparison above carries, and for the same reason: two contractions
-    # of one set of states. Measured agreement is 2e-12 relative, five orders inside it.
-    assert max(abs(a - b) for a, b in zip(net, ci)) < 1e-6 * max(ci)
-    # The *mixed* invariant, which the magnitudes above cannot carry: it holds the relative
-    # orientation and sign of T against mu, and it is what a permuted Cartesian component, an
-    # unrotated frame or the conjugation trap breaks while every |A| stays right. ⚠ Compared
-    # between the two routes and **not** against the analytic +-1 of Wigner-Eckart: these
-    # fixtures average the j = 1/2 doublet alone, which is not the ensemble the term's symmetry
-    # leaves invariant (module docstring), so +-1 is off by ~3e-7 here for the same reason the
-    # g values are anisotropic. The analytic claim is asserted on a term-complete average in
-    # tests/test_hyperfine_states.py, where it means something.
-    net_coll = block_collinearity(psd.model.mu_in_eigenbasis(),
-                                  psd.model.hyperfine_in_eigenbasis()["B1"], 0, 2)
-    ci_coll = block_collinearity(_energy_sorted(dump.matrices, dump.matrices.mu),
-                                 _energy_sorted(dump.matrices, dump.matrices.hyperfine["B1"]),
-                                 doublet.start, doublet.size)
-    assert abs(net_coll - ci_coll) < 1e-9       # measured 1e-14
-    assert abs(abs(net_coll) - 1.0) < 1e-5
-
-
-def _principal_a(block, g_nuclear):
-    """The ``|A|`` principal values [MHz] of one degenerate block — the phase-invariant
-    reduction, which is the only comparable hyperfine quantity between two routes."""
-    from kuiva.props.multiplet import multiplet_hyperfine_values
-    return multiplet_hyperfine_values(block.hyperfine["B1"], block.size, g_nuclear)
-
-
-def _energy_sorted(matrices, operator):
-    """An operator re-indexed into the energy-ordered basis the multiplets are indexed in."""
-    order = np.argsort(np.asarray(matrices.energies, dtype=float))
-    return np.asarray(operator)[:, order, :][:, :, order]
 
 
 # --- the CheapCI stage and what CASSCF inherits from it --------------------------------------
@@ -598,26 +347,6 @@ def test_casscf_inherits_space_and_orbitals_from_cheap_ci(pre, cas_term):
     assert np.max(np.abs(inherited.energies - cas_term.energies)) < 1e-5
 
 
-def test_dmrg_casscf_on_the_entanglement_topology(pre, cas):
-    # ⚠ Two roots, and here that is forced rather than chosen: a **one-electron** active space
-    # cannot carry a six-root ensemble on a path network at any size, because the two-site
-    # space on the edge bond is three-dimensional whatever the bond cap — one electron leaves
-    # the one-spinor block with two states. The sweep refuses rather than truncate an ensemble
-    # it cannot represent, which is right. What makes the two-root average safe here is that
-    # `pre` averages the whole term (see its fixture), so the orbitals it hands over are still
-    # spherical and there is no pairing defect for the non-invariant ensemble to amplify.
-    seeded = CASSCF(pre, n_states=2, solver="dmrg", graph="mutual-information",
-                    max_iter=150, solver_options=dict(max_bond=16), report=False).run()
-    assert seeded.converged
-    assert seeded.graph is not None
-    # ⚠ The *physical* bar, not KRAMERS_TOL, and the difference is the solver rather than the
-    # ensemble: 1e-15..1e-13 Eh is what the general CI path delivers, while a sweep converges
-    # its two roots separately and leaves ~1e-9 Eh between them here — a statement about
-    # iterative convergence, three orders below anything the state-averaging gate reacts to
-    # and four below anything physical. Asserting the CI path's number here would be
-    # asserting the wrong claim, and it fails about one full-suite run in ten.
-    assert abs(seeded.energies[1] - seeded.energies[0]) < LEVEL_TOL
-    assert np.max(np.abs(seeded.energies - cas.energies)) < 1e-5    # see the note above
 
 
 # --- the CASCI stage: a spectrum at fixed orbitals --------------------------------------------
@@ -678,22 +407,12 @@ def test_casci_takes_an_energy_window_and_resolves_it_to_the_j_manifold(cas_term
     assert np.max(np.abs(term.energies - cas_term.energies)) < KRAMERS_TOL
 
 
-def test_a_window_refuses_weights_and_the_per_irrep_form_on_the_network(ref, cas_term):
+def test_a_window_refuses_what_it_cannot_honour(ref, cas_term):
     with pytest.raises(ValueError, match="weights= cannot be combined"):
         CASCI(cas_term, n_states=kuiva.EnergyWindow(1000), weights=[0.5, 0.5])
     with pytest.raises(ValueError, match="weights= cannot be combined"):
         CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
                n_states=kuiva.EnergyWindow(1000), weights=[0.5, 0.5])
-    with pytest.raises(ValueError, match="weights= cannot be combined"):
-        CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
-               n_states=kuiva.EnergyWindow(1000), weights=[0.5, 0.5], solver="dmrg",
-               solver_options=dict(max_bond=16))
-    # a per-irrep window selects states per determinant sector, which a network solve —
-    # targeting one sector — has nothing to do with
-    with pytest.raises(ValueError, match="per-irrep energy window"):
-        CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
-               n_states={"1/2g": kuiva.EnergyWindow(1000)}, solver="dmrg",
-               solver_options=dict(max_bond=16))
 
 
 def test_a_windowed_casscf_is_the_fixed_count_run_it_resolves_to(ref, cas):
@@ -822,116 +541,6 @@ def test_a_cheap_ci_window_hands_the_casscf_its_first_rung(ref):
                   n_states=window, report=False)._window_first_rung() is None
 
 
-def test_a_windowed_dmrg_casscf_is_the_fixed_count_run_it_resolves_to(ref):
-    """The round design on the network route: the count is resolved at fixed orbitals by a
-    ladder whose every rung is a sweep campaign, then **held** for a whole orbital
-    optimization — so a window that resolves to 2 and stays there reproduces the
-    ``n_states=2`` DMRG-CASSCF bitwise, the same statement the conventional-CI route carries.
-
-    ⚠ Three modes per node, as in ``cas_dmrg_term`` and for a sharper version of the same
-    reason: a window is resolved against a **converged witness root above the count**, so
-    the tour's narrowest two-site window has to hold the count *and* a witness pair. On the
-    default one-mode-per-node path of a one-electron active space it holds three roots
-    whatever the bond dimension is, which the refusal below is about."""
-    from kuiva.dmrg import NetworkGraph
-
-    graph = NetworkGraph(2, [(0, 1)], contents=[(0, 1, 2), (3, 4, 5)])
-    window = kuiva.EnergyWindow(5.0, manifold_gap=1.0)
-    options = dict(character=("B", "p"), n_active=6, n_active_elec=1, solver="dmrg",
-                   solver_options=dict(max_bond=16), graph=graph, report=False)
-    stage = CASSCF(ref, n_states=window, **options)
-    assert stage.n_states is None and stage.window is None
-    stage.run()
-    assert stage.n_states == 2 and stage.energies.size == 2
-    assert len(stage.rounds) == 1 and stage.window.count == 2
-    assert stage.window.complete and not stage.window.ambiguous
-    # the witness is converged network roots, not the sweep's local one-sided gap
-    assert stage.window.witness == "converged network roots"
-    assert stage.boundary_gap_cm == stage.window.boundary_gap_cm > 50.0
-    fixed = CASSCF(ref, n_states=2, **options).run()
-    # ⚠ Not asserted bitwise, unlike the conventional-CI route's version of this test: the
-    # windowed run's first sweep starts from the ladder's own converged ensemble and the fixed
-    # one from a random state, and this layer's reductions are measurably order-sensitive. What
-    # IS asserted is that the trajectory is the same length and ends in the same place — the
-    # statement that the rounds wrapped the driver rather than modifying it.
-    assert stage.orbital.n_iterations == fixed.orbital.n_iterations
-    assert abs(stage.energy - fixed.energy) < E_TOL
-    assert np.max(np.abs(stage.energies - fixed.energies)) < E_TOL
-    assert "state window" in stage.summary()
-
-
-def test_a_network_count_that_changes_between_rounds_lands_on_the_fixed_count_run(ref):
-    """The other branch of the round loop, on the network route: on CAS(3, 8) the 4000 cm^-1
-    window resolves to **2** at the guess orbitals, that average pulls the next pair down
-    inside the cutoff, and the re-resolution reads **6** — so a second round runs at 6, on a
-    sibling solver warm-started from the ladder's own ensemble and with the previous round's
-    curvature discarded (a new count is a new energy functional). What it converges to is the
-    ``n_states=6`` DMRG-CASSCF."""
-    from kuiva.dmrg import NetworkGraph
-
-    graph = NetworkGraph(2, [(0, 1)], contents=[(0, 1, 2, 3), (4, 5, 6, 7)])
-    options = dict(character=[("B", "s", 2), ("B", "p", 6)], solver="dmrg",
-                   solver_options=dict(max_bond=16), graph=graph, max_iter=60,
-                   report=False)
-    stage = CASSCF(ref, n_states=kuiva.EnergyWindow(4000.0), **options).run()
-    assert [(r.n_states, r.verdict_count) for r in stage.rounds] == [(2, 6), (6, 6)]
-    assert stage.n_states == 6 and stage.converged and not stage.window.ambiguous
-    fixed = CASSCF(ref, n_states=6, **options).run()
-    assert abs(stage.energy - fixed.energy) < E_TOL
-    # ⚠ max_iter is the budget ACROSS rounds, here as on the conventional-CI route
-    assert sum(r.n_iterations for r in stage.rounds) == stage.orbital.n_iterations
-
-
-def test_a_windowed_dmrg_runs_on_the_event_gated_driver_too(ref):
-    """A bond-dimension ladder routes the optimization through the event-gated driver, which
-    is a *sibling* of the smooth one and has no ``start_iteration`` — so a window's rounds
-    hand it what is left of the budget and shift its counter back, which is what keeps
-    ``max_iter`` a budget across rounds on both drivers."""
-    from kuiva.dmrg import NetworkGraph
-
-    graph = NetworkGraph(2, [(0, 1)], contents=[(0, 1, 2), (3, 4, 5)])
-    stage = CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
-                   n_states=kuiva.EnergyWindow(5.0, manifold_gap=1.0), solver="dmrg",
-                   solver_options=dict(max_bond=16, bond_steps=[8, 16]), graph=graph,
-                   max_iter=30, report=False).run()
-    assert stage.n_states == 2 and len(stage.rounds) == 1
-    assert stage.orbital.n_iterations <= 30
-    assert abs(stage.energies[1] - stage.energies[0]) < KRAMERS_TOL
-
-
-def test_a_windowed_network_that_cannot_hold_its_witness_is_refused(ref):
-    """⚠ Refused, never truncated to the roots the network happens to be able to hold: that
-    truncation would be a cut the ensemble's dimension chose, which is exactly what a window
-    exists to forbid. The message names the capacity, the sector and the fix."""
-    with pytest.raises(ValueError, match="coarser node partition"):
-        CASSCF(ref, character=("B", "p"), n_active=6, n_active_elec=1,
-               n_states=kuiva.EnergyWindow(5.0, manifold_gap=1.0), solver="dmrg",
-               solver_options=dict(max_bond=16), report=False).run()
-
-
-def test_a_cheap_ci_window_hands_the_network_its_first_rung(ref):
-    """The handoff is the same one the conventional-CI route takes, and on this route it is
-    what a pilot campaign costs: with an upstream estimate no pilot runs at all."""
-    from kuiva.dmrg import NetworkGraph
-
-    window = kuiva.EnergyWindow(5.0, manifold_gap=1.0)
-    pre = CheapCI(ref, character=("B", "p"), n_active=6, n_active_elec=1, n_states=window,
-                  report=False).run()
-    assert pre.n_states == 2
-    stage = CASSCF(pre, n_states=window, solver="dmrg",
-                   solver_options=dict(max_bond=16),
-                   graph=NetworkGraph(2, [(0, 1)], contents=[(0, 1, 2), (3, 4, 5)]),
-                   report=False).run()
-    assert stage.n_states == 2
-    assert stage.window.extra.get("pilot") is None          # no pilot anywhere in the run
-    # ⚠ stage.window is the re-resolution at the CONVERGED orbitals, and its first rung comes
-    # from what this calculation already resolved — the handoff is on the resolution at the
-    # STARTING orbitals, which is what window_initial is for
-    assert stage.window_initial.first_rung_source == "the upstream estimate"
-    assert stage.window_initial.rungs[0].n_roots == 2
-    assert stage.window.first_rung_source == ("the previous round's count plus a "
-                                              "witness pair")
-    assert stage.window.rungs[0].n_roots == 4
 
 
 def test_casci_carries_the_solver_options(cas_term):
@@ -993,13 +602,6 @@ def test_casci_runs_at_orbitals_of_its_own(ref, cas):
     assert np.max(np.abs(ci.energies - cas.energies)) < KRAMERS_TOL
 
 
-def test_pseudospin_export_takes_the_stage_that_optimized_the_orbitals(cas):
-    # ⚠ Not an oversight: the export re-solves its model space from the integrals the
-    # orbitals define and never looks at the CI states, so it belongs on the stage that
-    # produced the orbitals
-    ci = CASCI(cas, n_states=2, report=False).run()
-    with pytest.raises(TypeError, match="finished CASSCF"):
-        PseudospinExport(ci, "unused.psd")
 
 
 # --- the wall-clock deadline through the stage -----------------------------------------------
@@ -1169,8 +771,7 @@ def test_fragment_counts_must_divide(ref):
 def test_top_level_exports():
     assert kuiva.CASSCF is CASSCF and kuiva.Reference is Reference
     assert set(kuiva.__all__) >= {"Molecule", "ScalarSCF", "Reference", "CheapCI",
-                                  "CASSCF", "CASCI", "NEVPT2", "PropertyDump",
-                                  "PseudospinExport"}
+                                  "CASSCF", "CASCI", "NEVPT2", "PropertyDump"}
 
 
 # --- the public surface: what a bare `import kuiva` reaches ---------------------------------
@@ -1185,9 +786,8 @@ def test_the_top_level_namespace_pairs_every_writer_with_a_reader():
     comparison start with an import nobody guesses.
     """
     for writer, reader in [("PropertyDump", "read_dump"),
-                           ("PseudospinExport", "read_pseudospin"),
                            ("PropertyDump", "PropertyMatrices"),
-                           ("PseudospinExport", "PseudospinModel")]:
+                           ]:
         assert hasattr(kuiva, writer) and hasattr(kuiva, reader)
     assert hasattr(kuiva, "read_checkpoint")           # CASSCF(checkpoint=) writes these
 

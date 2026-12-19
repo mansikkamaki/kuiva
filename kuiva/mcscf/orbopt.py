@@ -1,10 +1,11 @@
 """Shared state-averaged orbital optimizer.
 
 **The contract is the point of this module.** One optimizer, consumed identically by the cheap
-CI, by conventional-CI CASSCF and by DMRG-CASSCF: *reduced density
-matrices in, orbital rotation out*. The CI method enters only as a callback
+CI and by conventional-CI CASSCF: *reduced density matrices in, orbital rotation out*.
+The CI method enters only as a callback
 (:func:`optimize_orbitals`), so nothing here knows or cares whether the RDMs came from a
-truncated determinant list, a full CI or a matrix-product state. Never bypass it.
+truncated determinant list or a full CI.
+Never bypass it.
 
 The energy and its gradient
 ---------------------------
@@ -142,8 +143,8 @@ rate is linear rather than quadratic. Demonstrated cleanly on a stiff case — w
 frozen (a pure orbital minimization, where the Hessian is exact for the surface) the same
 optimizer converges to ``|g| = 1.1e-8``; with the CI re-solved each macro-iteration it settles
 at ``6e-4``. That gap *is* the neglected coupling. Including it would require applying the
-Hessian to CI vectors, which would break the ci_solver contract that lets a truncated CI, a full CI
-and a DMRG plug in identically.
+Hessian to CI vectors, which would break the ci_solver contract that lets a truncated CI
+and a full CI plug in identically.
 
 References
 ----------
@@ -199,7 +200,7 @@ DEFAULT_MAX_STEP = 0.20
 #: quasi-Newton step converges at all it costs 3-4x less total work than the second-order one
 #: (118 vs 454 gradient-equivalents on an easy case), because a Hessian-vector product is not
 #: free and an augmented-Hessian solve needs many. Raise it when a *macro-iteration* is the
-#: expensive thing — a DMRG-CASSCF, where one CI solve dwarfs any number of Fock builds, wants
+#: expensive thing — a CASSCF whose one CI solve dwarfs any number of Fock builds wants
 #: the fewest possible iterations and should set this high or use ``mode="second-order"``.
 SECOND_ORDER_START = 0.0
 #: Cost of one Hessian-vector product relative to one macro-iteration, for
@@ -652,8 +653,8 @@ class OrbitalHessian:
        That makes the scheme a *two-step* second-order MCSCF: the CI is re-solved between
        macro-iterations, and near convergence the neglected coupling slows the asymptotic rate
        relative to a fully coupled one-step method. It is also what keeps the solver-agnostic contract
-       intact — the optimizer never needs to apply H to a CI vector, so DMRG and a truncated CI
-       plug in on equal terms. A one-step method would have to break that.
+       intact — the optimizer never needs to apply H to a CI vector, so any CI solver plugs in
+       on equal terms. A one-step method would have to break that.
     """
 
     def __init__(self, ints: CASIntegrals, factors: ThreeIndexAO, h_ao: np.ndarray,
@@ -1857,7 +1858,7 @@ class OrbitalOptimizer:
     """Trust-region L-BFGS orbital optimizer. **RDMs in, rotation out**.
 
     Stateful only in the L-BFGS memory and the trust radius; the orbitals themselves live
-    with the caller, which is what lets the same object drive a CI-CASSCF and a DMRG-CASSCF.
+    with the caller, which is what lets the same object drive every CASSCF solver.
     """
 
     def __init__(self, spaces: OrbitalSpaces, *, max_step: float = DEFAULT_MAX_STEP,
@@ -2271,8 +2272,8 @@ class OrbitalOptimizer:
         The trust radius, the L-BFGS pairs, the augmented-Hessian warm start, the stall
         counter, the gradient trajectory and the escalation flag — i.e. the whole of what
         makes iteration *n+1* differ from a cold start at the same orbitals. The orbitals
-        themselves are the caller's, by the same design that lets one optimizer drive a
-        CI-CASSCF and a DMRG-CASSCF.
+        themselves are the caller's, by the same design that lets one optimizer drive every
+        CASSCF solver.
 
         ``space_key`` is the identity of the *solver's* surface
         (:meth:`kuiva.mcscf.adaptive.AdaptiveCISolver.space_key`). It is recorded rather than
@@ -2426,7 +2427,7 @@ class CASSCFResult:
         ⚠ The weight is **indicative, not exact**, and it is system dependent: it is the ratio
         of one Hessian-vector product to one (integral transform + CI solve). Measured on
         TiCl3 with the cheap CI — 12.9 s per product against 4.4 s per iteration — the ratio
-        is ~2.9; the operation count alone suggests ~1.5. Where the CI is expensive (DMRG) the
+        is ~2.9; the operation count alone suggests ~1.5. Where the CI is expensive the
         ratio falls below 1 and macro-iterations dominate instead. Use this to compare
         optimizer modes on *one* system, not to compare systems.
         """
@@ -2455,7 +2456,7 @@ def optimize_orbitals(factors: ThreeIndexAO, h_ao: np.ndarray, c_spinor: np.ndar
     """Alternate CI and orbital steps to convergence — the shared MCSCF driver.
 
     ``ci_solver(ints) -> (energy, gamma, gamma2)`` is the **only** thing that distinguishes a
-    cheap-CI pre-optimization from a CASSCF or a DMRG-CASSCF. It receives the integrals at the
+    cheap-CI pre-optimization from a CASSCF. It receives the integrals at the
     current orbitals and returns the state-averaged RDMs over the active space.
 
     Convergence is on the orbital gradient norm *and* the energy change; both must be met,
@@ -2507,9 +2508,8 @@ def optimize_orbitals(factors: ThreeIndexAO, h_ao: np.ndarray, c_spinor: np.ndar
     -----------------------
     ``extra_columns`` is a sequence of ``(Column, getter)`` pairs appended to the iteration
     table; each ``getter()`` takes no arguments and returns that iteration's value. It exists
-    so a solver can put its own quality number in the one table a reader is looking at — the
-    tensor-network truncation weight is the case it was added for — **without this driver
-    learning anything about that solver**. The getter closes over whatever it needs.
+    so a solver can put its own quality number in the one table a reader is looking at
+    **without this driver learning anything about that solver**.
 
     ⚠ This is an *additive keyword*, deliberately, and not a restructuring of the loop below.
     That loop is the validated driver: it may grow arguments and its ``callback(info)`` dict

@@ -5,10 +5,8 @@ measured rather than assumed:
 
 * dense-linear-algebra stages (integral transform, orbital optimizer, sigma builds) want
   **threaded BLAS** and nothing else;
-* the tensor-network layer wants the opposite — threaded BLAS buys it nothing (identical
-  wall time at 1 and at 8 threads, ``cpu/wall`` of 4 that is pure spin-wait;
-  measured) while its *own* compiled kernels parallelize
-  well over the pair table.
+* a stage built on its *own* compiled kernels wants the opposite: the kernels get the
+  threads and the BLAS gets one.
 
 So the knob is one number — the budget — and the *region* decides who spends it.
 
@@ -52,16 +50,16 @@ notices; a *concurrent* second driver would, and that is the one guarantee MKL g
 they do not.
 
 Both are entered **once per solve/sweep, never inside a loop** (B8), and they nest: a
-DMRG solver entering its kernel region inside the orbital optimizer's BLAS region gets
-kernel threads for the sweep and hands the BLAS back on the way out. Compiled kernels
+solver entering its kernel region inside the orbital optimizer's BLAS region gets
+kernel threads for the solve and hands the BLAS back on the way out. Compiled kernels
 still take their thread count as an **explicit argument** (B7 applied to threads — never
 ``omp_set_num_threads``, never an environment read inside a kernel); what the region
 changes is what :func:`thread_count` hands those callers.
 
 ⚠ **Outside every region, ``thread_count()`` is the full budget** — that is the behaviour
 that predates the regions, and it is deliberately left alone, because since the
-compiled backend landed the un-regioned path is a *threaded-kernel* path (a DMRG
-contraction, a determinant scan). Defaulting to BLAS-region behaviour would have
+compiled backend landed the un-regioned path is a *threaded-kernel* path (a determinant
+scan, for one). Defaulting to BLAS-region behaviour would have
 silently serialized them.
 
 The probe

@@ -450,12 +450,20 @@ def test_classification_changes_no_number(cation_reference, cation_states):
 def test_an_active_space_the_group_takes_states_out_of_is_refused(cation_reference, caplog):
     """⚠ Half a degenerate shell is not a space any operator of the full group preserves, so
     there is no operator on its CI space at all. The layer says so and **degrades**: the
-    calculation itself is unaffected, which is what stops a labelling from breaking a run."""
+    calculation itself is unaffected, which is what stops a labelling from breaking a run.
+
+    ⚠ Such a selection is refused one step earlier now, at the selection itself (a split
+    degenerate orbital group is a roundoff-chosen space); the layer's own degradation is
+    reached only through the explicit ``allow_degenerate_cut=True``, which is what this test
+    asks for after confirming the refusal."""
+    from kuiva.mcscf.casci import DegenerateCutError
+    with pytest.raises(DegenerateCutError):
+        casci(cation_reference, active=[8, 9], n_active_elec=1, n_states=2, report=False)
     with caplog.at_level(logging.WARNING, logger="kuiva"):
         # Spinors 8 and 9 are one Kramers pair of the fourfold pi_u shell: every operation
         # of the group that turns about z maps them onto the other pair, which is outside.
         result = casci(cation_reference, active=[8, 9], n_active_elec=1,
-                       n_states=2, report=False)
+                       n_states=2, report=False, allow_degenerate_cut=True)
     assert result.multiplets is None
     assert any("not closed under" in record.getMessage() for record in caplog.records)
     assert result.energies.size == 2                     # and the calculation still ran

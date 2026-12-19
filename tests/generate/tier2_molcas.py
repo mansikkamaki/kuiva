@@ -48,7 +48,7 @@ References
 * Cholesky decomposition of the ERIs (``RICD``): F. Aquilante, P.-A. Malmqvist,
   T. B. Pedersen, A. Ghosh, B. O. Roos, J. Chem. Theory Comput. 4, 694 (2008),
   doi:10.1021/ct700263h.
-* SINGLE_ANISO pseudospin/g-tensor analysis: L. F. Chibotaru, L. Ungur, J. Chem. Phys. 137,
+* SINGLE_ANISO g-tensor analysis: L. F. Chibotaru, L. Ungur, J. Chem. Phys. 137,
   064112 (2012), doi:10.1063/1.4739763.
 
 Run:  python tests/generate/tier2_molcas.py [--only KEY,...] [--workdir DIR]
@@ -136,7 +136,7 @@ def build_input(system: sysdef.System) -> str:
         lines.append(" " + " ".join(str(k + 1) for k in range(system.nroots[m])))
     lines += [" SpinOrbit", " EJob"]
     # SINGLE_ANISO is what writes $Project.aniso, the machine-readable file this script
-    # parses. Its own pseudospin analysis is not used (and may legitimately decline to run
+    # parses. Its own magnetic analysis is not used (and may legitimately decline to run
     # for a non-Kramers system) - only the interface file it emits matters here.
     lines += ["&SINGLE_ANISO"]
     return "\n".join(lines) + "\n"

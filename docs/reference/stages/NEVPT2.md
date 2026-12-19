@@ -7,11 +7,7 @@ excitation class, changing no wavefunction. `source` is a finished [`CASSCF`](CA
 [`CASCI`](CASCI.md). ⚠ On a `CASCI` the total is `E(CASCI) + E2` — a different reference
 from `E(CASSCF) + E2` and not comparable with it.
 
-Works on **both** solver routes: a conventional-CI source supplies its stored CI vectors; a
-`solver="dmrg"` CASSCF goes through the network-backed contraction provider
-[[139]](../../references.md#r139) — ⚠ which serves **six of the eight classes** today, so
-that `E2` is a loud **partial** sum (`result.complete` is `False`, the report prints
-PARTIAL) and is not comparable with a complete NEVPT2.
+The perturbation is contracted with the source's stored CI vectors.
 
 **After `.run()`:** `.e2` (Eh, per state), `.total_energies`, `.class_energies`,
 `.multiplets()`, and the full result as `.result`.

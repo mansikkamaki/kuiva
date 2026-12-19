@@ -48,7 +48,7 @@ _CONFIGURED = False
 
 
 def _subsystem(name: str) -> str:
-    """``kuiva.dmrg.sweep`` -> ``dmrg.sweep`` (the ``kuiva.`` prefix is noise in our own log)."""
+    """``kuiva.ci.sigma`` -> ``ci.sigma`` (the ``kuiva.`` prefix is noise in our own log)."""
     return name[len(_ROOT_NAME) + 1:] if name.startswith(_ROOT_NAME + ".") else name
 
 

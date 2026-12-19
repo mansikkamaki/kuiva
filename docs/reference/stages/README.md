@@ -10,13 +10,13 @@ pipeline starts from.
 | [Molecule](Molecule.md) | `Molecule`, `Environment`, `CustomBasis` | — | the input objects: geometry, basis assignment, point charges, custom basis sets, ghost atoms |
 | [ScalarSCF](ScalarSCF.md) | `ScalarSCF` | a `Molecule` | scalar-relativistic X2C SCF, integral ingestion, the two-component spin–orbit Hamiltonian |
 | [Reference](Reference.md) | `Reference` | `ScalarSCF` | orthonormal working basis, Kramers-paired spinor guess, factorized two-electron integrals |
-| [AutoCAS](AutoCAS.md) | `AutoCAS` *(optional)* | `Reference` | the active space chosen from stated targets, and a proposed state count |
-| [CheapCI](CheapCI.md) | `CheapCI` *(optional)* | `Reference` or `AutoCAS` | cheap selected-CI pre-optimization: physical active orbitals, entanglement data |
-| [CASSCF](CASSCF.md) | `CASSCF` | `Reference`, `AutoCAS` or `CheapCI` | state-averaged two-component CASSCF, `solver="ci"` or `"dmrg"` |
-| [CASCI](CASCI.md) | `CASCI` *(optional)* | `Reference`, `AutoCAS`, `CheapCI` or `CASSCF` | a full CI at **fixed** orbitals — the scan primitive |
+| [CheapCI](CheapCI.md) | `CheapCI` *(optional)* | `Reference` | cheap selected-CI pre-optimization: physical active orbitals, entanglement data |
+| [CASSCF](CASSCF.md) | `CASSCF` | `Reference` or `CheapCI` | state-averaged two-component CASSCF |
+| [CASCI](CASCI.md) | `CASCI` *(optional)* | `Reference`, `CheapCI` or `CASSCF` | a full CI at **fixed** orbitals — the scan primitive |
 | [NEVPT2](NEVPT2.md) | `NEVPT2` *(optional)* | `CASSCF` or `CASCI` | SC-NEVPT2, per state, by excitation class |
 | [PropertyDump](PropertyDump.md) | `PropertyDump` | `CASSCF`, `CASCI` or `NEVPT2` | the property-matrix file: `H`, `mu_x/y/z`, `d_x/y/z` |
-| [PseudospinExport](PseudospinExport.md) | `PseudospinExport` | `CASSCF` | local multiplets, `H_eff` and moments on a pseudospin product basis |
+
+`CASSCF` runs its CI step by `solver="ci"`, the conventional CI.
 
 ## The contract every stage obeys
 
@@ -40,11 +40,11 @@ Learn one, guess the rest:
 The stage layer is a thin wrapper over `kuiva.interface.api` and the module drivers, which
 remain public, unchanged and usable directly — `spinor_reference`, `casscf`, `sc_nevpt2`,
 `optimize_orbitals` and the rest are where you go to drive one piece of the pipeline by
-hand. The `kuiva` top level itself stays thin on purpose: besides `Molecule` and the stage
-classes it carries only the *read* counterparts of what the stages write — `read_dump`,
-`read_pseudospin`, `read_checkpoint`, `read_nevpt2_checkpoint`, `PropertyMatrices`,
-`PseudospinModel` — because reading a stored product back is how two calculations get
-compared at all.
+hand. The `kuiva` top level itself stays thin on purpose: besides `Molecule` (with its
+arguments `Environment` and `CustomBasis`), `EnergyWindow` and the stage classes it carries
+only the *read* counterparts of what the stages write — `read_dump`,
+`read_checkpoint`, `read_nevpt2_checkpoint` and `PropertyMatrices`
+— because reading a stored product back is how two calculations get compared at all.
 
 Cluster-facing behaviour shared by the long-running stages — `checkpoint=`/`restart=`,
 `deadline=`, `signals=`, `from_checkpoint` — is described once, in

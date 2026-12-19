@@ -78,7 +78,8 @@ SCHEMA_VERSION = 1
 #: refused — the same reading :mod:`kuiva.io.checkpoint` gives it, and for the same reason:
 #: most source changes cannot move a number and only the reader knows whether this one could.
 FINGERPRINTED_MODULES = ("kuiva.pt.nevpt2", "kuiva.pt.classes", "kuiva.pt.contractions",
-                         "kuiva.pt.blocks", "kuiva.pt.network")
+                         "kuiva.pt.blocks",
+                         )
 
 #: Seconds between writes below which one is skipped. ⚠ Not a byte budget: at kilobytes the
 #: cost of a checkpoint here is the filesystem call, so what has to be rationed is their
@@ -95,8 +96,8 @@ RESULT_FIELDS = ("norm", "energy", "n_perturbers", "n_dropped", "min_denominator
 
 def _h5py():
     """``h5py``, or ``None``. Imported lazily so checkpointing is optional at import time —
-    the same three lines :mod:`kuiva.dmrg.checkpoint` carries, rather than a private import
-    across packages."""
+    the same three lines every optional HDF5 reader in the package carries, rather than a
+    private import across packages."""
     try:
         import h5py
     except ImportError:                                        # pragma: no cover - optional
@@ -129,10 +130,9 @@ def reference_digest(c_spinor, spaces, n_elec: int, energies=None, **extra) -> s
 
     The orbitals, the orbital partition, the active electron count and the state energies,
     plus whatever the driver's engine adds through ``extra`` — the CI vectors on the
-    conventional route, the root count on the network one, where nothing bitwise
-    reproducible exists to hash. See the module docstring for why the vectors are in it
-    rather than beside it, and :meth:`kuiva.pt.network._NetworkEngine.reference_arrays` for
-    what the network route can and cannot promise as a result.
+    conventional route.
+    See the module docstring for why the vectors are in it
+    rather than beside it.
     """
     payload: Dict[str, Any] = {
         "coeff": _array_digest(c_spinor),
@@ -180,8 +180,8 @@ class NEVPT2Checkpoint:
     entries: Dict[Tuple[int, str], Any] = field(default_factory=dict)
     #: The classes this calculation actually produces, recorded once the first state has
     #: finished. ⚠ Not the same tuple as :attr:`class_names`: a class whose status is not
-    #: ``"energy"``, and one the contraction provider does not serve (the network route's
-    #: primed single-external pair), is never evaluated and never appears. Without this a
+    #: ``"energy"``, and one the contraction provider does not serve, is never evaluated and
+    #: never appears. Without this a
     #: state could only be called finished by inferring the served set from its own contents,
     #: and a partly-written state would then read as a complete one.
     served_classes: Tuple[str, ...] = ()

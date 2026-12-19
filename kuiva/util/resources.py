@@ -1195,8 +1195,8 @@ def preflight(phases: Sequence[PhaseEstimate], *, budget: MemoryBudget = BUDGET,
     an earlier one and is warned about here rather than in a refusal several phases later.
 
     ⚠ ``begin=False`` for a plan made *inside* a calculation that is already under way — a
-    later stage estimating its own phases once its dimensions are finally known, as the
-    tensor-network sweep does. Everything already reserved then belongs to this calculation
+    later stage estimating its own phases once its dimensions are finally known. Everything
+    already reserved then belongs to this calculation
     and is carried, not stamped as somebody else's leftovers; the peak model, the printing
     and the refusal are identical.
     """

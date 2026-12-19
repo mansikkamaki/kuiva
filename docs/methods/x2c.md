@@ -103,10 +103,13 @@ Where the local problem comes from is a real convention, recorded in the provena
 Selecting DLU **warns**: it is the escape hatch where the exact decoupling is prohibitive,
 never a cheaper default. Measured state-level accuracy against the single-fragment exact
 reference (d¹ and f¹ ligand fields, state-averaged CASSCF): splittings within 0.6 cm⁻¹ and
-0.1%, principal g values within 2e-4 relative — ⚠ but the near-zero transverse g of a
-strongly axial doublet moved by ~6% of itself, which is exactly the number a tunnelling
-analysis reads; check it against the exact decoupling before quoting it. The DLU-transformed
-property operators remain unmeasured.
+0.1% and principal g values within 2e-4 relative — ⚠ but the near-zero **transverse**
+component of a strongly axial doublet is not protected: the transverse g moved by ~6% of
+itself, which is exactly the number a tunnelling analysis reads. Check it against the exact
+decoupling before quoting it. ⚠ The mechanism is that a small transverse component is built
+from the energy denominators DLU shifts by ~0.4 cm⁻¹, so it is not specific to g.
+
+The DLU-transformed magnetic moment and electric dipole operators remain unmeasured.
 
 `x2c_approx="atom1e"` is a third construction — PySCF's block-diagonal isolated-atom $`X`$
 with the full **molecular** $`R`$. ⚠ It is not DLU and not cheaper in scaling (the
@@ -137,9 +140,10 @@ j-splittings, under 1e-6 relative at neon, ~5e-4 at krypton, ~3e-3 at mercury. �
 *valence* property moves far less (measured ~40× less on Tl's valence ²P splitting; a
 ground-doublet g factor never moved beyond 1.2e-5 anywhere measured), so the option matters
 for one identified case — a heavy-element ligand-field spectrum quoted to better than ~0.1
-cm⁻¹ absolute. It is part of the Hamiltonian, recorded in every provenance header, and the
-mean-field cache keys on it. Several four-component programs (DIRAC among them) default to
-the Gaussian nucleus: the first thing to match in a cross-code comparison.
+cm⁻¹ absolute.
+The nuclear model is part of the Hamiltonian, recorded in every provenance header, and the
+mean-field cache keys on it. Several four-component programs (DIRAC among them) default to the Gaussian nucleus: the
+first thing to match in a cross-code comparison.
 
 ## The speed of light
 

@@ -24,9 +24,7 @@ What DIRAC contributes that OpenMolcas does not
 -----------------------------------------------
 Energies computed *without* the DKH2/AMFI approximations, and — because DIRAC finds the
 atomic D(inf)h symmetry — an **Omega-resolved** spectrum: roots are requested per |Omega| =
-|m_j| value. That is a far more structured reference than a flat list of energies, and it
-maps directly onto the axial ``omega`` quantum-number labels the DMRG ``QuantumNumber`` tuple
-is designed to carry later.
+|m_j| value. That is a far more structured reference than a flat list of energies.
 
 Setup traps worth recording (each cost a failed run while building this)
 ------------------------------------------------------------------------

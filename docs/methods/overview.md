@@ -13,20 +13,20 @@ PySCF scalar X2C SCF ──► ingestion ──► orthonormal working basis
                                                ▼
               cheap CI ──► state-averaged CASSCF orbital optimizer ◄── RDMs
           [active-spaces]              [casscf]                          ▲
-                                ┌──────────┴──────────┐                  │
-                                ▼                     ▼                  │
-                       conventional CI            DMRG/TTNS ─────────────┘
-                            [ci]                    [dmrg]
-                                └──────────┬──────────┘
+                                           │                             │
+                                           ▼                             │
+                                    conventional CI ─────────────────────┘
+                                          [ci]
+                                           │
                                            ▼
                                        SC-NEVPT2      [nevpt2]
                                            │
                                            ▼
-                property dump / pseudospin export     [properties]
+                                     property dump    [properties]
 ```
 
 Symmetry ([symmetry](symmetry.md)) is a cross-cutting layer: opt-in orbital and state
-labels, consumed by the CI, the optimizer and the network.
+labels, consumed by the CI and the optimizer.
 
 ## The physical strategy
 
@@ -45,9 +45,8 @@ labels, consumed by the CI, the optimizer and the network.
    [[16]](../references.md#r16)) — without it, spin–orbit splittings come out 5–30% too
    large ([soc](soc.md)).
 4. **The multireference ansatz is state-averaged CASSCF** [[93]](../references.md#r93),
-   with the CI step solvable by conventional complex determinant CI ([ci](ci.md)) or by an
-   in-house tree tensor network ([dmrg](dmrg.md)) behind one orbital optimizer
-   ([casscf](casscf.md)).
+   with the CI step solved by conventional complex determinant CI ([ci](ci.md)) behind a
+   shared orbital optimizer ([casscf](casscf.md)).
 5. **Dynamic correlation is strongly contracted NEVPT2**
    [[144]](../references.md#r144) ([nevpt2](nevpt2.md)).
 6. **The deliverable is a file of operator matrices** — the effective Hamiltonian, magnetic
@@ -59,7 +58,7 @@ labels, consumed by the CI, the optimizer and the network.
 ## Two structural principles worth knowing before reading further
 
 **The orthonormal working basis is the fundamental object.** Everything downstream of
-ingestion — spinors, CI, DMRG, NEVPT2, properties — is built on an orthonormal basis from
+ingestion — spinors, CI, NEVPT2, properties — is built on an orthonormal basis from
 which near-linear dependence has been explicitly removed ([integrals](integrals.md)). This
 is what quarantines basis-set contraction complexity in the front end: once orbitals are
 orthonormalized, contraction type is invisible to every correlated method.
@@ -68,8 +67,9 @@ orthonormalized, contraction type is invisible to every correlated method.
 physics this program exists to resolve, and an operation that truncates *through* an exact
 degeneracy breaks it by the truncation threshold — producing Hermitian, plausible, wrong
 results. The rule that any truncation keeps whole degenerate groups recurs in the working
-basis, the Cholesky pivoting, the state-averaging gate, the network truncations and the
-NEVPT2 contraction; each method page states its instance. The companion rule — quantities
+basis, the Cholesky pivoting, the state-averaging gate and the NEVPT2 contraction; each
+method page states its instance.
+The companion rule — quantities
 are reported per degenerate block, compared through phase-invariant reductions — is in
 [notation](../notation.md#degenerate-blocks-and-arbitrary-phases).
 
@@ -86,7 +86,6 @@ are reported per degenerate block, compared through phase-invariant reductions �
 | active spaces | character selection, ordinal windows, AVAS, SPADE localization | [active-spaces](active-spaces.md) |
 | CI | complex determinant full CI, block Davidson, optional Kramers restriction | [ci](ci.md) |
 | orbital optimization | two-step state-averaged MCSCF, complex rotations, quasi-Newton / augmented Hessian | [casscf](casscf.md) |
-| large active spaces | tree tensor network states (TTNS), two-site sweeps | [dmrg](dmrg.md) |
 | dynamic correlation | SC-NEVPT2 in spinor second quantization | [nevpt2](nevpt2.md) |
 | symmetry | abelian double groups (labels); full double group (classification only) | [symmetry](symmetry.md) |
 | output | operator matrices and phase-invariant reductions | [properties](properties.md) |

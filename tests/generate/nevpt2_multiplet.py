@@ -156,8 +156,14 @@ GROUP_TOL_CM = 1.0
 #: Seeded rotations per M1 measurement. Haar-distributed, and one identity run beside them.
 N_ROTATIONS = 4
 
-#: CASSCF bounds. A budget, not an expectation.
-CONV_GRAD = 1.0e-4
+#: CASSCF bounds. ⚠ The gradient threshold is part of the measurement, not a budget: what
+#: is measured is a spread inside a degenerate manifold, and an orbital set stopped at the
+#: optimizer's default (1e-4) is not spherical to that precision. Measured on O: stopped at
+#: |g| = 1.2e-5 the reference itself splits its 2J+1 manifolds by 0.02 cm^-1 and the
+#: corrected ones by 0.7 cm^-1 -- past the 0.1 cm^-1 requirement -- while at |g| < 1e-6 both
+#: sit at the Davidson floor. Records written before this threshold carry no ``conv_grad``
+#: field and were converged to the default; their own ``casscf_grad_norm`` says how far.
+CONV_GRAD = 1.0e-6
 MAX_ITER = 40
 
 #: Sweep order: cheapest first, so a structural failure surfaces in the first minute rather
@@ -272,6 +278,7 @@ def run_system(system: sysdef.System, *, basis: Optional[str] = None,
         "casscf_converged": bool(outcome.converged),
         "casscf_iterations": int(outcome.orbital.n_iterations),
         "casscf_grad_norm": float(outcome.orbital.grad_norm),
+        "conv_grad": CONV_GRAD,
         "e_casscf_avg": float(outcome.energy),
         "reference_wall": time.time() - t0, "reference_cpu": time.process_time() - c0,
         "group_tol_cm": GROUP_TOL_CM, "manifolds": blocks,

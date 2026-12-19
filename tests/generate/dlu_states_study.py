@@ -28,9 +28,9 @@ plus its orbital relaxation — exactly what a user of the `-DLU` Hamiltonian ge
 * ground-block principal g values: **0.3 % relative** (the margin the validation record
   currently agrees with OpenMolcas at).
 
-Below all three, DLU is recommendable for splittings and g values at this level and the
-warning is rewritten to say so with the measured bound; above any, the warning stays "no
-statement exists" with the measured counterexample.
+Below all of them, DLU is recommendable at this level for splittings and g values
+— and the warning is rewritten to say so with the measured bound; above any, the warning
+stays "no statement exists" with the measured counterexample.
 
 Run:  ``python tests/generate/dlu_states_study.py [--only ticl3] [--out temp/dlu_states.json]``
 One case per invocation stays comfortably inside the ten-minute rule; results are written
@@ -67,6 +67,7 @@ THRESHOLDS = {
 CASES = [("ce3p", 14), ("ticl3", 10), ("cecl3", 14)]
 
 
+
 def one_side(system, n_states: int, partition: str, memory_gb: float) -> Dict[str, object]:
     """One full pipeline with the stated partition; returns levels and reductions."""
     t0, c0 = time.time(), time.process_time()
@@ -86,9 +87,10 @@ def one_side(system, n_states: int, partition: str, memory_gb: float) -> Dict[st
     energies = np.asarray(outcome.ci.total_energies, dtype=float)
     blocks = []
     for b in matrices.analyse(tol_cm=1.0):
-        blocks.append({"size": int(b.size), "energy_cm": float(b.energy_cm),
-                       "spread_cm": float(b.spread_cm),
-                       "g_values": [float(g) for g in b.g_values]})
+        entry = {"size": int(b.size), "energy_cm": float(b.energy_cm),
+                 "spread_cm": float(b.spread_cm),
+                 "g_values": [float(g) for g in b.g_values]}
+        blocks.append(entry)
     soc = reference.data.soc
     return {
         "partition": partition,
@@ -163,9 +165,10 @@ def main() -> int:
             json.dump(data, fh, indent=1, sort_keys=True)
         os.replace(args.out + ".tmp", args.out)
         d = rec["delta"]
-        print("{:8s} worst level shift {:.3e} cm^-1 ({:.2e} rel), worst g shift {:.2e} rel"
-              .format(key, d["worst_level_shift_cm"], d["worst_level_shift_rel"],
-                      d["worst_g_shift_rel"]))
+        line = ("{:8s} worst level shift {:.3e} cm^-1 ({:.2e} rel), worst g shift {:.2e} rel"
+                .format(key, d["worst_level_shift_cm"], d["worst_level_shift_rel"],
+                        d["worst_g_shift_rel"]))
+        print(line)
     return 0
 
 

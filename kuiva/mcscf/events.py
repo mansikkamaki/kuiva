@@ -1,10 +1,10 @@
-"""Event-gated orbital optimization for adaptive CI and DMRG surfaces.
+"""Event-gated orbital optimization for adaptive-space CI surfaces.
 
 The problem
 -----------
 :func:`kuiva.mcscf.orbopt.optimize_orbitals` is a trust-region method on **one** smooth
-surface. Hand it a solver that re-chooses its own internal space — a selected CI, later a DMRG
-that re-distributes bond dimensions — and it is no longer optimizing a function: the objective
+surface. Hand it a solver that re-chooses its own internal space — a selected CI
+— and it is no longer optimizing a function: the objective
 is a family of smooth surfaces indexed by that space, and the iterate hops between them. Every
 mechanism in the optimizer then misfires in a characteristic way. The quadratic model is
 trusted across a hop. The accept/reject test reads a hop as a failed step and shrinks the
@@ -51,15 +51,16 @@ this module is new. What is new is who owns the space.
 
 The open question this leaves
 -----------------------------
-A proposal costs whatever a solve costs, and for a DMRG that is the whole calculation. The
-backoff makes proposals rare and the measurement says the trade is affordable (roughly 3.5×
+A proposal costs whatever a solve costs, and for an expensive solver that is the whole
+calculation. The backoff makes proposals rare and the measurement says the trade is affordable
+(roughly 3.5×
 rarer for 2.7× in the converged gradient), but it is still a *linear* trade — thinning proposals
 costs quality in proportion. The way out, if one is needed, is a **cheaper "is the space still
 stable?" predicate than a full proposal**, supplied by the solver as an optional fifth method:
-a DMRG can inspect its discarded weight, and a selected CI its perturbative residual, without
-re-solving anything. That is deliberately not designed here — there is nothing to measure it on
-until the network solver is the consumer, and a predicate tuned against the cheap CI would be tuned against the case
-that does not need it.
+a selected CI can inspect its perturbative residual without re-solving anything.
+That is deliberately not designed here — there is nothing to measure it on until an expensive
+solver is the consumer, and a predicate tuned against the cheap CI would be tuned against the
+case that does not need it.
 
 ⚠ What this does **not** fix
 ----------------------------
@@ -118,8 +119,8 @@ DEFAULT_TAU = 1.0e-6
 #: starting at 2 or 4 steps over it — recovering 0.5 mEh of the available 7.4 mEh while saving
 #: one or two selections. A proposal is cheap relative to a macro-iteration for a selected CI.
 DEFAULT_EVENT_INTERVAL = 1
-#: Cap on the exponential backoff. ⚠ Where a proposal is expensive (a DMRG, where it costs a
-#: full solve) the knob is :data:`DEFAULT_EVENT_INTERVAL`, not this: raise it so proposals
+#: Cap on the exponential backoff. ⚠ Where a proposal is expensive (it costs a full solve)
+#: the knob is :data:`DEFAULT_EVENT_INTERVAL`, not this: raise it so proposals
 #: start rare. Measured on the cost proxy, proposals can be made 3.5x rarer for about a 2.7x
 #: cost in the converged gradient, and the termination guarantee is untouched either way
 #: because the mandatory event at inner convergence is not on the cadence.

@@ -685,7 +685,7 @@ def state_average_key(solver) -> Optional[str]:
     """
     n_states = getattr(solver, "n_states", None)
     if n_states is None:
-        n_states = getattr(solver, "n_roots", None)      # the tensor-network spelling
+        n_states = getattr(solver, "n_roots", None)      # a root-count solver's spelling
     if n_states is None:
         return None
     weights = getattr(solver, "requested_weights", None)
@@ -941,9 +941,8 @@ class CheckpointPolicy:
 
         ⚠ **What the solver's ``last`` carries is duck-typed, never assumed.** A
         ``FullCISolver`` leaves a ``CASCIResult`` there, with CI vectors and *total* state
-        energies; a tensor-network solver leaves a ``SweepResult``, which has neither — its
-        ``energies`` exclude ``e_core`` and are not the same quantity, so they are **not**
-        substituted. A solver that cannot supply one of them contributes nothing for it
+        energies.
+        A solver that cannot supply one of them contributes nothing for it
         rather than raising: the orbitals, the RDMs and the optimizer state are what a restart
         actually needs, and they are present either way.
         """

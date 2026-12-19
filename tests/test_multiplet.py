@@ -72,7 +72,7 @@ def test_analyse_spectrum_sorts_unsorted_input():
 def test_kramers_doublet_g_is_recovered(g_expected):
     """Build mu = -(1/2) g sigma for an isotropic doublet and recover g.
 
-    This is the Abragam-Bleaney pseudospin convention (see the module docstring); getting the
+    This is the Abragam-Bleaney effective-spin convention (see the module docstring); getting the
     factor wrong by 2 is the classic error, and this pins it down.
     """
     mu = np.array([-0.5 * g_expected * p for p in PAULI])

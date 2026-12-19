@@ -185,9 +185,9 @@ moment matrices between programs is meaningless, and no page in this documentati
 it.
 
 A related convention used throughout: a **degenerate group is truncated, kept, or dropped
-whole** — in basis-set truncation, integral factorization, tensor-network truncation and
-perturbation-theory cutoffs alike — because cutting through an exact degeneracy produces
-Hermitian, plausible, wrong results. Method pages state where this rule acts in each
+whole** — in basis-set truncation, integral factorization and perturbation-theory cutoffs
+alike — because cutting through an exact degeneracy produces Hermitian, plausible, wrong
+results. Method pages state where this rule acts in each
 context.
 
 ## Miscellaneous

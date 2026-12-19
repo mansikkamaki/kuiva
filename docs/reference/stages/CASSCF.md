@@ -2,21 +2,18 @@
 
 State-averaged two-component CASSCF [[93]](../../references.md#r93)[[106]](../../references.md#r106)[[107]](../../references.md#r107)
 — the calculation this program exists for. `upstream` is a finished
-[`Reference`](Reference.md), [`CheapCI`](CheapCI.md) or [`AutoCAS`](AutoCAS.md); built on
-either of the latter two, the stage starts from its rotated orbitals and — when no space is
-requested here — inherits its active space unchanged. On an `AutoCAS` an unstated
-`n_states` additionally takes that stage's **proposed** count, announced in the output; a
-restated `character=` is refused there, because a character selection reads its populations
+[`Reference`](Reference.md) or [`CheapCI`](CheapCI.md); built on a `CheapCI`, the stage
+starts from its rotated orbitals and — when no space is requested here — inherits its active
+space unchanged.
+A restated `character=` is refused on an inherited space, because a character selection reads its populations
 off the reference's own SCF orbitals and these have moved (`active=` is the form that is a
 statement about the orbitals at hand). Its CI roots *are* the spin–orbit eigenstates; there is no separate
 spin–orbit mixing step afterwards.
 
 **After `.run()`:** `.energy` (state-averaged, Eh), `.energies` (total state energies,
 ascending), `.coeff` (converged spinors, AO basis), `.converged`, `.active`, `.solver`, and
-per-solver results — `solver="ci"`: `.outcome`, `.boundary`, `.boundary_initial`;
-`solver="dmrg"`: `.orbital`, `.events`, `.graph`, `.max_discarded` (the largest ensemble
-truncation weight of the final sweep — the network's primary quality number, without which
-its energies are not quotable). With `project_from=`: `.projection`. Plus
+per-solver results — `solver="ci"`: `.outcome`, `.boundary`, `.boundary_initial`.
+With `project_from=`: `.projection`. Plus
 `.spin_analysis()` and `.assign()` (below).
 
 ## Quick reference
@@ -30,6 +27,7 @@ because an active space is a physical statement (elaboration:
 | `character=` | `(atom, l)` with `n_active=` (and `n_active_elec=`): the lowest Kramers pairs of that character; a list of `(atom, l, n_spinors[, skip_pairs])` fragments unions selections; `atom` may be a sequence of pooled centres; `threshold=` is the Löwdin cut |
 | `active=` | explicit spinor indices (or a resolved `ActiveSpace`) |
 | `avas=` | `dict(atom=..., l=..., threshold=0.2, n_shells=1, max_pairs=None)`: the AVAS projection [[89]](../../references.md#r89); needs `atomic_reference=True` on the front end and a `Reference` upstream |
+| `allow_degenerate_cut=` | `False`: ⚠ a selection that splits a degenerate orbital group between spaces is **refused** ([active-spaces](../../methods/active-spaces.md#active-spaces)); `True` proceeds deliberately. Also on `CASCI` and `CheapCI` |
 
 **The states**
 
@@ -45,9 +43,8 @@ because an active space is a physical statement (elaboration:
 
 | option | default | meaning |
 |---|---|---|
-| `solver` | `"ci"` | `"ci"` (conventional complex determinant CI) or `"dmrg"` (the tree tensor network [[117]](../../references.md#r117)[[125]](../../references.md#r125)) |
-| `solver_options` | `{}` | per-solver, two tables below |
-| `graph` | `None` | `"dmrg"` only: a `NetworkGraph`, or `"mutual-information"` / `"fiedler"` to build one from a `CheapCI` or [`AutoCAS`](AutoCAS.md) upstream, or `"site-blocked"` to order the modes by centre — which needs an `AutoCAS` upstream carrying a site partition and is refused rather than degraded without one |
+| `solver` | `"ci"` | `"ci"`: conventional complex determinant CI |
+| `solver_options` | `{}` | per-solver, see below |
 
 **The orbital optimizer** (remaining keywords pass through to it)
 
@@ -63,10 +60,9 @@ because an active space is a physical statement (elaboration:
 | `kramers_rotation` | `"auto"` | constrain the rotation so Kramers-paired orbitals stay paired, and every orbital space stays time-reversal closed. `"auto"` constrains wherever the incoming orbitals are paired; `True` refuses an unpaired set rather than pretending; `False` is the unconstrained rotation. ⚠ A constraint: the lowest *symmetric* solution, unless the stability test below releases it ([casscf](../../methods/casscf.md#keeping-the-orbitals-kramers-paired)) |
 | `kramers_stability` | `"auto"` | at the converged point, measure the lowest curvature of the orbital Hessian along the time-odd rotations the constraint forbade, and **release** the constraint where it is negative (an even active electron count only). `"auto"` measures where a release could act, `True` measures wherever the rotation was constrained and reports, `False` never measures. Costs 20–30 Hessian-vector products once ([casscf](../../methods/casscf.md#releasing-the-constraint-is-the-symmetric-solution-a-minimum)) |
 | `callback` | `None` | `callback(info)` after every macro-iteration; returning `False` stops the run |
-| event driver only | | `tau=1e-6`, `event_interval=1`, `max_event_interval`, `trust_floor`, `keep_memory_on_adopt` — the event-gating controls of the adaptive (DMRG) route |
 
 ⚠ **It is the orbital problem that decides `mode`, not the CI cost**: `mode="second-order"`
-is the right explicit choice for a heavy element, a large state average or a DMRG solver —
+is the right explicit choice for a heavy element or a large state average —
 a caller decision, deliberately not inferred. If you set it, give `max_iter` room to survive
 the escalation delay.
 
@@ -101,52 +97,8 @@ the escalation delay.
 The conventional-CI active-space ceiling is a **memory** bound on the determinant count
 (20–22 half-filled spinors at an 8 GB limit; it moves with the limit, and dilute or
 nearly-full spaces run well past it), enforced before the first allocation; the hard limit
-is 64 spinors. Past it, `solver="dmrg"`.
+is 64 spinors.
 
-## `solver="dmrg"`: the tree tensor network
-
-`solver_options` go to the network solver — `max_bond` is **required** (an uncapped tree
-state allocates charge-sector-maximal bonds):
-
-| option | default | meaning |
-|---|---|---|
-| `max_bond` | ⚠ required | the bond-dimension cap |
-| `max_sweeps` | `30` | sweeps per solve |
-| `conv_tol`, `davidson_tol` | `1e-9`, `1e-8` | sweep-energy and local-eigensolver convergence |
-| `trunc_tol` | `0.0` | discard below this weight (degenerate Schmidt groups kept whole, always) |
-| `bond_schedule` | `None` | e.g. `[16, 32, 64]`: ramp the cap per sweep inside the first solve (convergence is declared only at the final cap) |
-| `bond_steps` | `None` | e.g. `[64, 128, 256]`: a per-macro-iteration cap ladder — each rung a chart change adopted only when it lowers the energy at fixed integrals; giving it selects the event-gated driver automatically |
-| `expansion` | `0.0` | the deterministic subspace expansion [[130]](../../references.md#r130)[[129]](../../references.md#r129) for escaping local minima — no RNG enters the trajectory, energies stay variational, degenerate Schmidt groups stay exactly degenerate |
-| `expansion_sweeps` | `6` | sweeps over which the expansion decays off |
-| `adaptive` | `False` | adaptive network topology [[133]](../../references.md#r133) through the propose/adopt seam (the event-gated driver) |
-| `policy`, `propose_sweeps` | — | the reconnection policy and its proposal budget |
-| `symmetry`, `sector` | `None` | conserved symmetry labels: a labelled sweep cannot leave the sector it targets |
-| `enforce_kramers`, `on_split`, `boundary_check`, `seed` | — | as on the CI route |
-
-⚠ **The network route prints a memory plan** at the start of the first solve of each chart:
-the environments, the two-site workspace and the transient one application of the effective
-Hamiltonian holds, with the bond of the sweep that peaks named. A solve that cannot fit is
-refused there rather than being killed by the operating system, and the refusal names the
-three knobs in the order they matter: the **node partition**, the **active-space size**, then
-`max_bond` ([dmrg](../../methods/dmrg.md#what-a-sweep-costs-in-memory)).
-
-⚠ **Read `w_disc`.** The iteration table carries the largest discarded weight of each
-macro-iteration's sweeps, and `cas.max_discarded` is the final value: every energy from this
-solver has to be quoted with it, and truncation *growing* as the orbitals move is the signal
-that `max_bond` is too small. The `E(w_disc → 0)` extrapolation
-[[131]](../../references.md#r131)[[132]](../../references.md#r132) is a separate driver over
-a converged problem, `kuiva.dmrg.bond_series`, which reports the extrapolate with the series
-and its fit residual beside it, never alone.
-
-`checkpoint=`/`restart=` work on this route too and write **two** files: the ordinary
-trajectory checkpoint, and a sibling `*.network.h5` with the network state, rolling at the
-end of each completed sweep. A restart resumes the trajectory exactly and warm-starts the
-network from the sibling; an absent or unfitting sibling warns and starts the network cold —
-time, never correctness. ⚠ `restart=` needs the frozen-chart driver: `adaptive=True` or a
-`bond_steps=` ladder re-derives its space by proposals and does not resume an optimizer
-state. The environment cache pages its coldest entries to scratch when a reservation would
-otherwise refuse (default on; `environment_resident_gb` on the sweep caps the resident set)
-— bitwise-inert, and reverting to the honest memory refusal where scratch is unconfigured.
 
 ## Choosing the states by an energy cutoff
 
@@ -178,13 +130,9 @@ Before `.run()` the stage's `.n_states` is `None` and `.window_request` holds th
 after it, `.n_states` is a number like any other, so every downstream stage is unaffected.
 ⚠ **The count is resolved at fixed orbitals and held for a whole orbital optimization** — it
 may change only between rounds, `max_iter` is the budget across rounds, and a window that
-resolves to `n` and stays there reproduces the `n_states=n` run step for step (on the network
-route, the same trajectory started from a different warm state — same length, same answer,
-not the same last bit). The rule, the
-ladder, the dead band and the ambiguous-window report are in
-[casscf](../../methods/casscf.md#resolving-the-count-from-an-energy-cutoff); the network
-route's pilot, its converged witness roots and the topology capacity that can refuse a
-window outright are in [dmrg](../../methods/dmrg.md#resolving-a-state-count-on-the-network).
+resolves to `n` and stays there reproduces the `n_states=n` run step for step.
+The rule, the ladder, the dead band and the ambiguous-window report are in
+[casscf](../../methods/casscf.md#resolving-the-count-from-an-energy-cutoff).
 
 ## Restart, materialization, and the state average
 
@@ -192,7 +140,8 @@ window outright are in [dmrg](../../methods/dmrg.md#resolving-a-state-count-on-t
 active space may be omitted (it comes from the file) but a restated one that disagrees is
 refused, and ⚠ **a different `n_states`/`weights` is refused** — a different state average
 is a different calculation, not a different chart of this one. Starting a *new* average from
-converged orbitals is `coeff=`, not `restart=`. A run whose count came from a window is
+converged orbitals is `api.casscf(reference, coeff=..., active=...)` (the stage takes its
+orbitals from its upstream and has no `coeff=`), not `restart=`. A run whose count came from a window is
 checked the same way: the file records the resolved count **and** the cutoff, the restart
 takes the count from the file — the interrupted calculation ran at one count — and what is
 compared is the window.
@@ -214,8 +163,8 @@ cas.spin_analysis().report()      # <S^2> per degenerate block
 cas.assign()                      # a term-label OFFER: label, evidence, fit residual
 ```
 
-Both work on **either** solver route through one implementation (the network route contracts
-the same quantities through per-root and transition densities). `spin_analysis()` reports
+Both work through one implementation, on a `CASSCF` and a [`CASCI`](CASCI.md) alike.
+`spin_analysis()` reports
 `<S^2>` **per degenerate block and never per state** — inside a block the eigensolver may
 return any mixture, so a single state's value belongs to that arbitrary choice while the
 block trace does not — and states how much of the value came from `S` reaching *out* of the
@@ -244,6 +193,4 @@ per-irrep spectrum is only meaningful while the orbitals are symmetry-pure, whic
 at every solve; `preserve_symmetry=True` keeps them so by construction. ⚠ A per-irrep count
 is **not** a safety mechanism — where the abelian group is smaller than the molecule's real
 one it can cut a physically degenerate manifold exactly as a plain count can (see
-[workflows](../../guide/workflows.md#designing-a-state-average)). The tensor-network solver
-takes the same labels as a conserved quantum number instead
-(`solver_options=dict(symmetry=..., sector=...)`).
+[workflows](../../guide/workflows.md#designing-a-state-average)).

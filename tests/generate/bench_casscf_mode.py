@@ -4,8 +4,9 @@ The question, stated as the design leaves it
 ---------------------------------------
 ``mode="auto"`` escalates from a quasi-Newton step to the exact second-order step on the
 gradient trajectory, and its work metric assumes **a macro-iteration is cheap relative to a
-Hessian-vector product** — "true for the cheap CI, false for DMRG". A full CI can sit on either
-side of that: at a few hundred determinants a solve is nothing and the assumption holds, while
+Hessian-vector product**. That holds for the cheap CI.
+A full CI can sit on either side of that: at a few hundred determinants a solve is nothing
+and the assumption holds, while
 at 10^4-10^5 determinants a solve is tens of sigma vectors against an HVP's two J/K builds and
 it does not.
 

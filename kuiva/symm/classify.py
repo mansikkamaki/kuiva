@@ -1,8 +1,8 @@
 """Classifying converged states by the irreps of the full (non-abelian) double group.
 
 ⚠ **Classification, not adaptation.** Everything the calculation itself does — blocking the
-CI, masking the orbital rotation, conserving a tensor-network quantum number — runs in the
-abelian subgroup and is untouched by this module. What happens here happens **after** a solve:
+CI, masking the orbital rotation — runs in the abelian subgroup and is untouched by this module.
+What happens here happens **after** a solve:
 the full point double group's operators are applied to the converged CI states, the block
 traces are projected onto the group's characters, and each degenerate block gets the name of
 the multiplet it is. There is no symmetry-adapted many-particle basis anywhere in it, no

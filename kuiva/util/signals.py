@@ -19,7 +19,7 @@ Four rules, and the first is a user decision that predates the code.
    inside it deadlocks the process it was meant to save. Everything the user sees is printed
    later, at the macro-iteration boundary, from ordinary code.
 3. ⚠ **The stop happens at the next macro-iteration boundary, exactly as the deadline's
-   does.** One CI solve, one DMRG solve and one NEVPT2 class are uninterruptible; a signal
+   does.** One CI solve and one NEVPT2 class are uninterruptible; a signal
    that arrives inside one is acted on when it ends. Slurm's ``--signal=B:USR1@<seconds>``
    is how you buy the lead time for that, and the lead has to exceed one macro-iteration
    plus the checkpoint write or the kill lands first anyway.

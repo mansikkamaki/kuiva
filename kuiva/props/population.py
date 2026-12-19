@@ -33,7 +33,7 @@ kinds:
    itself and reverses the spin. A zero spin population on a Dy(III) centre is therefore the
    *correct* output of a properly state-averaged calculation, not a lost magnetic moment.
    Look at a single state if the spin distribution is the question.
-2. **The quantization axis is arbitrary** without a field or a pseudospin convention, so the
+2. **The quantization axis is arbitrary** without a field or an axis convention, so the
    individual components carry no absolute meaning while ``|s|`` does. That is why ``|s|``
    alone is the default output and the vector is opt-in.
 3. **Spin is not the magnetic moment.** With spin-orbit coupling the moment is

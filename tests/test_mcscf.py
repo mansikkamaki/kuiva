@@ -1269,15 +1269,10 @@ def _exact_ci(spaces, nelec):
 
 
 def test_extra_columns_put_a_solver_number_in_the_shared_table(system, kuiva_caplog):
-    """⚠ The seam that made the DMRG truncation weight visible without teaching the shared
-    driver what a bond dimension is.
+    """⚠ The seam that puts a solver's own quality number in the shared table without
+    teaching the shared driver what that solver is.
 
-    ``max_discarded`` is a tensor-network quality number: it is computed every sweep, and the
-    sweep table runs at DEBUG inside a CASSCF (one table per sweep times many
-    macro-iterations is noise in a file that *is* the output), so it appeared nowhere at INFO
-    at all. A production DMRG run never showed how much of the state it had thrown away.
-
-    The fix is an **additive keyword**, not a restructuring of the validated loop: the caller
+    The mechanism is an **additive keyword**, not a restructuring of the validated loop: the caller
     supplies ``(Column, zero-argument getter)`` pairs and the driver appends them. This test
     is the mechanism — the value reaches the row, once per accepted iteration, from a getter
     the driver knows nothing about.

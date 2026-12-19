@@ -10,11 +10,11 @@ Two parts, selected with ``--part``:
 
 ``sizes``
     Pure arithmetic over the exact sizing functions — no SCF, no integrals, nothing built.
-    Answers three questions at once: the AO count at which the conventional ERI array is
+    Answers at once: the AO count at which the conventional ERI array is
     refused against a configured limit and which *other* array binds first (the
     integral-direct Cholesky question), the spinor count at which the resident sigma
-    intermediates are refused (the conventional-CI ceiling), and the rank-4 RDM size at the
-    active spaces the Tier-3 systems would need (the multi-site NEVPT2 question).
+    intermediates are refused (the conventional-CI ceiling), and the rank-4 RDM size
+    over a ladder of active-space sizes.
 
 ``overlap``
     The overlap-eigenvalue spectrum near the linear-dependence threshold, for the two places
@@ -94,7 +94,6 @@ def part_sizes(limits: Sequence[float]) -> dict:
     from kuiva.ci.sigma import sigma_workspace_gb
 
     import systems as sysmod
-    import tier3_systems as t3
 
     def naux_of(nao):
         return int(CHOLESKY_VECTORS_PER_AO * nao)
@@ -188,16 +187,6 @@ def part_sizes(limits: Sequence[float]) -> dict:
              for lim in limits}}
         for r in ceiling]}
 
-    # -- item 7: the rank-4 RDM at Tier-3 active spaces ------------------------------------
-    rec["tier3_rdm"] = [
-        {"key": s.key, "topology": s.topology,
-         "cas_electrons": s.cas_electrons, "cas_orbitals": s.cas_orbitals,
-         "cas_spinors": s.cas_spinors, "cas_determinants": s.cas_determinants,
-         "rdm2_gb": res.rdm_gb(s.cas_spinors, 2),
-         "rdm3_gb": res.rdm_gb(s.cas_spinors, 3),
-         "rdm4_gb": res.rdm_gb(s.cas_spinors, 4)}
-        for s in t3.SYSTEMS
-    ]
     rec["rdm4_ladder"] = [{"n_active": n, "rdm4_gb": res.rdm_gb(n, 4)}
                           for n in (8, 10, 12, 14, 16, 18, 20, 24, 30, 40)]
 
@@ -607,11 +596,6 @@ def _print_sizes(rec: dict) -> None:
         print("  limit %6.0f GB: resident kernel reaches n = %d; "
               "vectors-only (12 stacks) reaches n = %d"
               % (r["limit_gb"], r["largest_n_resident"], r["largest_n_vectors_only"]))
-    print("\n-- Tier-3 rank-4 RDM --")
-    print("%-14s %8s %14s %16s" % ("key", "spinors", "dets", "4-RDM GB"))
-    for r in rec["tier3_rdm"]:
-        print("%-14s %8d %14.3e %16.3e"
-              % (r["key"], r["cas_spinors"], r["cas_determinants"], r["rdm4_gb"]))
     print("\n-- 4-RDM ladder --")
     for r in rec["rdm4_ladder"]:
         print("  n_active %3d -> %14.3f GB" % (r["n_active"], r["rdm4_gb"]))

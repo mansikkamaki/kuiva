@@ -7,7 +7,7 @@ completeness are imposed. ``ci.strings.rdm12`` remains the independent implement
 for an arbitrary determinant list — the selected CI — and is what this one is
 validated against. 3- and 4-RDMs belong to SC-NEVPT2 and do not exist yet.
 
-``entropy`` holds the orbital-entanglement measures that drive DMRG orbital ordering
+``entropy`` holds the orbital-entanglement measures that drive orbital ordering
 and active-space selection.
 """
 from .entropy import (fiedler_order, mutual_information, single_orbital_entropy,

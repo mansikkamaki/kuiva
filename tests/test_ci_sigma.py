@@ -246,7 +246,6 @@ def test_the_refusal_names_the_algorithmic_ceiling(monkeypatch):
     message = str(excinfo.value).lower()
     assert "sigma workspace" in message
     assert "batched" in message and "not a larger run" in message
-    assert "dmrg" in message
 
 
 def test_the_workspace_reservation_dies_with_the_operator():

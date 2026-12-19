@@ -8,7 +8,7 @@ from .api import (Molecule, SpinorReference, active_space_for, casci, casscf,
                   project_to_basis, projected_active_space, scalar_x2c_reference,
                   spinor_reference)
 from .pyscf_bridge import ScalarX2CData, build_mole, run_scalar_x2c
-from .stages import (CASSCF, CheapCI, NEVPT2, PropertyDump, PseudospinExport, Reference,
+from .stages import (CASSCF, CheapCI, NEVPT2, PropertyDump, Reference,
                      ScalarSCF)
 
 __all__ = [
@@ -16,5 +16,4 @@ __all__ = [
     "active_space_for", "casci", "casscf", "project_to_basis", "projected_active_space",
     "ScalarX2CData", "build_mole", "run_scalar_x2c",
     "ScalarSCF", "Reference", "CheapCI", "CASSCF", "NEVPT2", "PropertyDump",
-    "PseudospinExport",
 ]

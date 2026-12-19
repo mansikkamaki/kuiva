@@ -1,12 +1,12 @@
 """Full point double groups: their elements, their character tables, and their subduction.
 
 ⚠ **This layer CLASSIFIES; it does not adapt.** The mathematics of a Kuiva calculation runs in
-the abelian subgroup of :mod:`kuiva.symm.groups` — that is what blocks the CI, masks the
-orbital rotation and widens the tensor-network quantum number. What this module adds is the
+the abelian subgroup of :mod:`kuiva.symm.groups` — that is what blocks the CI and masks the
+orbital rotation. What this module adds is the
 *labelling* of already-converged states by the irreps of the molecule's full (in general
 non-abelian) double group, by projecting characters. There is no symmetry-adapted many-particle
-basis here, no double-group Clebsch-Gordan machinery and no non-abelian tensor network, and
-nothing in this module may grow into one: non-abelian symmetry **adaptation** is out of scope,
+basis here and no double-group Clebsch-Gordan machinery, and nothing in this module may grow
+into one: non-abelian symmetry **adaptation** is out of scope,
 and classification is in scope precisely because it costs a fraction of adaptation.
 
 What is stored, and what is computed

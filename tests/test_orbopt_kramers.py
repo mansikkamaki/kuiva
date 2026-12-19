@@ -476,7 +476,13 @@ def test_n2_releases_the_constraint_and_recovers_the_broken_solution():
                               basis="x2c-SVPall-2c")
     reference = kuiva.Reference(
         kuiva.ScalarSCF(molecule, memory_gb=6.0, screening="none").run()).run()
+    # ⚠ The poor space is the point, and it is a degenerate cut: one pi_g orbital of the pair
+    # lands in the inactive space and its partner in the virtual one, so the refusal of a
+    # split group is switched off explicitly. Which member is inactive is roundoff's choice,
+    # but any rotation inside the pair is a rotation about the bond axis, so every choice is
+    # the same calculation up to a symmetry operation.
     common = dict(character=([0, 1], "p"), n_active=8, n_active_elec=6,
+                  allow_degenerate_cut=True,
                   mode="second-order", max_iter=60, conv_grad=1e-4, report=False)
     released = kuiva.CASSCF(reference, **common).run()
     constrained = kuiva.CASSCF(reference, kramers_stability=False, **common).run()

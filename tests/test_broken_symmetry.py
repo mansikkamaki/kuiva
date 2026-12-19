@@ -9,8 +9,8 @@ worked â€” same reference name, same orbital count, an energy that looks fine â€
 asserted, and so is the premise: an unrestricted SCF started the ordinary way stays symmetric.
 
 Two systems, both seconds: stretched H2, where the exact answer is known and the coupled
-dimer is a textbook one, and two bare Ti(3+) ions, which is the polynuclear d^1 motif the
-tensor-network layer exists for with everything but the coupling stripped away.
+dimer is a textbook one, and two bare Ti(3+) ions, which is the polynuclear d^1 motif
+of the coupled-centre systems with everything but the coupling stripped away.
 """
 import numpy as np
 import pytest
@@ -80,8 +80,8 @@ def test_the_guess_is_built_from_the_high_spin_solution_it_reports(broken_h2):
 
 
 def test_a_metal_dimer_polarizes_the_way_it_was_told_to():
-    """The polynuclear d^1 motif, stripped to two bare Ti(3+) ions: the case the tensor-network
-    layer exists for, and the one where "which centre" cannot be read off the canonical
+    """The polynuclear d^1 motif, stripped to two bare Ti(3+) ions: the coupled-centre case,
+    and the one where "which centre" cannot be read off the canonical
     orbitals at all (they are the symmetric and antisymmetric combinations of two d shells)."""
     mol = Molecule([("Ti", (0.0, 0.0, 0.0)), ("Ti", (4.0, 0.0, 0.0))],
                    basis="x2c-SVPall-2c", charge=6, spin=0)

@@ -120,23 +120,6 @@ leaning; below 1e-6 Eh or negative: divergent or sign-wrong). A shift bounds the
 the fix is the reference. Frozen core and deleted virtuals are off by default and stated as
 **orbital energies** on the pseudo-canonical spectrum, never as counts.
 
-## The network route
-
-A `solver="dmrg"` reference reaches the same driver through a second contraction provider
-(the seam is primitives, never SC-assembled quantities — which is also what keeps
-FIC-NEVPT2 implementable later without touching the driver): ranks 1–2 per state from the
-network's operator environments, the rank-3 Gram kernels as Gram matrices of applied
-Jordan–Wigner strings with $`\hat H_{\mathrm{act}} - E`$ between
-([dmrg](dmrg.md#densities-and-the-local-multiplet-model)), following the DMRG-NEVPT2
-precedent [[139]](../references.md#r139) but via applied-string Grams instead of stored
-higher densities — a recorded departure. ⚠ **The two primed single-external classes are not
-served**: their per-label perturber vectors have no cheap network form, and every dense
-workaround dies at exactly the sizes DMRG exists for. Their scalable route (a per-label
-perturber TTNO, applied and compressed) is open work; until it lands, a network-reference
-$`E_2`$ is **PARTIAL** — six of eight classes, warned per skipped class, marked incomplete —
-and is not comparable with a complete NEVPT2. At a saturating bond dimension the provider
-reproduces the CI provider to rounding, which is how it is validated.
-
 ## Not implemented, on a measurement
 
 FIC-NEVPT2 and the quasi-degenerate variants

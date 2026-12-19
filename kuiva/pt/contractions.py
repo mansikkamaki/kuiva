@@ -12,13 +12,9 @@ for. It serves **primitives** — density matrices, and the overlap/Koopmans pai
 an SC-specific assembled quantity, because the same primitives have to build a future FIC
 metric and per-class Hamiltonian (the FIC-ready rule (primitives, never SC-assembled quantities)). Indeed each pair *is* that metric and
 that Hamiltonian; strong contraction is the special case of taking one vector out of the
-space. Two implementations are foreseen and only the first exists:
+space. The implementations:
 
 * :class:`CIContractionProvider` — conventional CI.
-* a network-backed provider — :mod:`kuiva.dmrg.density` already produces ranks 1-4 by direct
-  contraction in this module's convention and already uses the *same* Gram-of-annihilated
-  states route as the second half of this module, so it is a second implementation of this
-  protocol and not a new seam. It is not this plan's work.
 
 ⚠ **No 3-RDM is built, and that is a departure from what the method is usually written
 with** (a recorded decision). The original plan was "stored ranks 1-3, rank 4 only matrix-free". The derivation showed that every
@@ -34,8 +30,8 @@ vectors** with ``H_act`` between them. Building it that way instead of contracti
 ``n_act^6`` contraction it replaces), removes the ``n_act^6`` residency from the CI path
 entirely, and — the reason it is the right call rather than merely a cheaper one — replaces a
 five-term ``delta`` expansion, every term of which is invisible to a Hermiticity or trace
-check, with two matrix products. It is also the same route the network side already takes for
-its high-rank densities. ``rdm3`` therefore raises, and says this.
+check, with two matrix products.
+``rdm3`` therefore raises, and says this.
 
 The rank-4 requirement, and why it is *not* a bigger Gram matrix
 -----------------------------------------------------------------
@@ -80,9 +76,9 @@ plausible non-Hermitian matrix, so the driver builds one provider per state.
 
 Conventions, all inherited and none re-defined here
 ----------------------------------------------------
-``gamma_pq = <a+_p a_q>`` and ``Gamma_pqrs = <a+_p a+_r a_s a_q>`` — :mod:`kuiva.rdm.rdm`'s,
-which is also :mod:`kuiva.dmrg.density`'s. Chemists' notation ``(pq|rs)`` with **4-fold**
-symmetry only: ``(pq|rs) = (rs|pq) = (qp|sr)*``. Nothing here may assume more.
+``gamma_pq = <a+_p a_q>`` and ``Gamma_pqrs = <a+_p a+_r a_s a_q>`` — :mod:`kuiva.rdm.rdm`'s.
+Chemists' notation ``(pq|rs)`` with **4-fold** symmetry only:
+``(pq|rs) = (rs|pq) = (qp|sr)*``. Nothing here may assume more.
 
 References
 ----------

@@ -16,8 +16,8 @@ analysis by XOR/popcount, as in modern selected-CI codes
 capping the active space at **64 spinors** (four d shells or four f shells — comfortably
 past where this algorithm is right at all). Two addressing modes exist: an explicit list
 with pairwise connection search for the selected CI of the pre-optimizer, and, for the
-complete CAS space the full CI runs on, **colexicographic combinatorial rank** (determinants ordered by increasing bitmask)
-[[188]](../references.md#r188)[[83]](../references.md#r83) — table-driven integer
+complete CAS space the full CI runs on, **colexicographic combinatorial rank**
+(determinants ordered by increasing bitmask) [[188]](../references.md#r188)[[83]](../references.md#r83) — table-driven integer
 arithmetic, never a hash table (hundreds of MB at $`10^6`$ determinants, slow, and it would
 put the address map where a compiled backend cannot reach it).
 
@@ -65,8 +65,7 @@ operator).
 $`\binom{n}{k}\, n^2`$ complex numbers ($`F`$ needs no second buffer; $`G`$ overwrites it in row
 tiles) — which with the Davidson stacks gives the practical bound of 20–22 half-filled
 spinors at an 8 GB limit, enforced by exact sizing before the first allocation. It is a
-bound on the determinant count, so dilute or nearly-full spaces run well past it; beyond
-it, the tensor network takes over ([dmrg](dmrg.md)).
+bound on the determinant count, so dilute or nearly-full spaces run well past it.
 
 **One excitation map, one intermediate, three consumers.** $`F`$ is also how the density
 matrices and the transition densities are built [[183]](../references.md#r183): with

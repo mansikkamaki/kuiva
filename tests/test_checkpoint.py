@@ -591,16 +591,15 @@ def test_a_solver_without_ci_vectors_warns_instead_of_killing_the_run(system, tm
                                                                      kuiva_caplog):
     """⚠ **The write-failure promise, one step earlier.** ``from_info`` used to read
     ``last.vectors`` and ``last.total_energies`` unconditionally, and was called *outside* the
-    guarded region — so a solver whose ``last`` is a tensor-network ``SweepResult`` (which has
-    neither: its ``energies`` exclude ``e_core`` and are a different quantity) raised an
-    ``AttributeError`` straight into the optimizer's loop and killed the calculation. The
+    guarded region — so a solver whose ``last`` carries neither
+    raised an ``AttributeError`` straight into the optimizer's loop and killed the calculation. The
     module's documented semantics are that losing a restart point is a WARNING and the run
     continues.
     """
     factors, h_ao, c0, spaces, n_elec = system
 
     class SweepLike(object):
-        """Only what a SweepResult has: no `vectors`, no `total_energies`."""
+        """A `last` with no `vectors` and no `total_energies`."""
         energies = np.array([-7.6, -7.4])
         max_discarded = 1e-9
 

@@ -2,11 +2,10 @@
 
 These are the quantities the cheap CI exists to produce: the single-orbital
 entropy says *which* spinors are correlated, and the mutual information says *how they are
-connected*, which is what fixes the ordering — and eventually the topology — of the tensor
-network.
+connected*.
 
 Spinors are two-state modes, which makes this much cheaper than the spatial-orbital case
-usually described in the DMRG literature. The one-mode reduced density matrix is
+usually described in the entanglement literature. The one-mode reduced density matrix is
 
     rho_p = diag(1 - n_p, n_p),          n_p = gamma_pp
 
@@ -21,15 +20,14 @@ sectors {00}, {10, 01}, {11}::
 so **everything needed is the 1-RDM and the occupation correlations `<n_p n_q>`** — never the
 full ``n^4`` 2-RDM. ``<n_p n_q>`` is diagonal in a determinant basis
 (:func:`kuiva.ci.strings.occupation_correlations`), so the entanglement analysis of a
-determinant CI is essentially free. That is why a cheap CI can serve a DMRG that it could
-never afford to solve.
+determinant CI is essentially free.
 
 Only ``|gamma_pq|`` enters the eigenvalues of the one-particle block, so the result is
 independent of the arbitrary phase of each spinor — as any entanglement measure must be.
 
 References
 ----------
-* Orbital entanglement entropies and mutual information as DMRG diagnostics: J. Rissler,
+* Orbital entanglement entropies and mutual information as correlation diagnostics: J. Rissler,
   R. M. Noack, S. R. White, "Measuring orbital interaction using quantum information theory",
   Chem. Phys. 323, 519 (2006), doi:10.1016/j.chemphys.2005.10.018; O. Legeza, J. Solyom,
   Phys. Rev. B 68, 195116 (2003), doi:10.1103/PhysRevB.68.195116.

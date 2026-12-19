@@ -35,9 +35,9 @@ them:
   chosen perturbatively. The retained count is a knob on the surface-to-surface jump amplitude
   that experiment B does not have — the design record found that ``max_determinants``
   is *not* such a knob — so the controller can be tested against noise of a known size.
-* **D — the DMRG cost model.** Experiment C re-accounted: for a DMRG a proposal costs a full
-  solve, so the metric is total solver calls rather than macro-iterations, and the question is
-  what the event cadence and its backoff cost against what they buy.
+* **D — the full-solve cost model.** Experiment C re-accounted for an adaptive solver whose
+  proposal costs a full solve: the metric is total solver calls rather than macro-iterations,
+  and the question is what the event cadence and its backoff cost against what they buy.
 
 Every run is bounded by an **iteration budget and a wall budget enforced from inside** (via the
 optimizer's callback), and every row is written the moment it completes. A run that hits its
@@ -407,7 +407,7 @@ def test_c(args, out):
 
 
 def test_d(args, out):
-    """The DMRG cost model: a proposal costs a full solve, so count solver calls."""
+    """The full-solve cost model: a proposal costs a full solve, so count solver calls."""
     _truncation_rows(args, out, "D", cost_note="; cost = solves + selections")
 
 

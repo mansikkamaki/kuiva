@@ -1,8 +1,7 @@
 """The import gate for the compiled kernel backend.
 
-**Exactly one Python module touches ``import kuiva._native``, and this is it** — the same
-one-gate rule :mod:`kuiva.qc.gate` established for quantum-computing frameworks, and for
-the same reason: an eager import anywhere else turns an optional compiled artifact into a
+**Exactly one Python module touches ``import kuiva._native``, and this is it**, because
+an eager import anywhere else turns an optional compiled artifact into a
 runtime requirement the first time someone adds a convenience re-export. Everything the
 extension exports is registered here under backend name ``"native"`` in the
 :mod:`kuiva.ci.kernels` registry; no caller and no test changes when it appears, which is
@@ -59,8 +58,7 @@ BUILD_COMMAND = "cd cpp && ./configure && make"
 
 #: The interface version this gate understands. Must equal ``kuiva._native.API_VERSION``;
 #: a mismatch means the .so predates a kernel-signature change and may not register.
-#: History: 1 = Stage 1 (probe, connections_scan, block_pair_gemm); 2 = + sparse_pair_dot;
-#: 3 = + block_pack, and sparse_pair_dot's output blocks laid out operator-legs-first.
+#: History: 1 = Stage 1 (probe, connections_scan).
 API_VERSION = 3
 
 VALID_MODES = ("auto", "numpy", "native")
@@ -224,78 +222,10 @@ def _connections_scan(masks: np.ndarray, row_start: int, row_stop: int,
                                              d_to, d_phase, n_threads)
 
 
-def _block_pair_gemm(a_data: np.ndarray, a_offset: np.ndarray, b_data: np.ndarray,
-                     b_offset: np.ndarray, pairs: np.ndarray, dims: np.ndarray,
-                     out_data: np.ndarray, out_offset: np.ndarray,
-                     n_threads: int) -> np.ndarray:
-    """Compiled block-pair GEMM driver; contract as the NumPy kernel of this name.
-
-    Reduction order (B10): the accumulation into an output block runs in pair-table
-    order, and several pairs may target the same block. This backend preserves that order
-    at every thread count by **owner-computes** — each output block belongs to exactly one
-    thread, which processes its pairs in table order — and dispatches the same
-    ``cblas_zgemm`` per pair (a beta=1 pair is a beta=0 GEMM into scratch plus an
-    elementwise add, exactly as the NumPy kernel's ``om += am.dot(bm)`` does it). ⚠ The
-    one reduction this port cannot pin is **MKL's own, inside a single zgemm**: its order
-    depends on the BLAS thread width, and inside the parallel region MKL is clamped to
-    one thread while the NumPy reference runs it ambient. Measured consequence: at any
-    *fixed* MKL width every thread count here is bitwise vs NumPy; across widths, blocks
-    large enough for MKL to partition (k of order 32 up) differ by ~2e-16 relative —
-    within the fixed 1e-13 band, and a difference pure NumPy exhibits between the same two
-    MKL widths, i.e. not introduced by the port. A work-split *within* one output block
-    would be a genuine reorder and is deliberately not done.
-    """
-    return _STATE["module"].block_pair_gemm(a_data, a_offset, b_data, b_offset, pairs,
-                                            dims, out_data, out_offset, n_threads)
-
-
-def _sparse_pair_dot(am_data: np.ndarray, am_offset: np.ndarray, csr_values: np.ndarray,
-                     csr_indices: np.ndarray, csr_indptr: np.ndarray,
-                     csr_meta: np.ndarray, pairs: np.ndarray, dims: np.ndarray,
-                     out_data: np.ndarray, out_offset: np.ndarray,
-                     n_threads: int) -> np.ndarray:
-    """Compiled sparse-W application; contract as the NumPy kernel of this name.
-
-    Reduction order (B10): for one output element the sum runs pairs in table order and,
-    within a pair, the CSR row's entries in ascending stored order into a zeroed per-pair
-    scratch, added to the output once per pair — the order the NumPy kernel's
-    ``csr_matvecs`` engine defines. This backend preserves it at every thread count by
-    **owner-computes** over output blocks (block ``io`` belongs to thread ``io % T``,
-    pairs walked in table order) and reproduces the scratch and the naive complex product
-    with FP contraction off, so parity is **bitwise**, serial and threaded — asserted
-    against the running SciPy build by ``tests/test_native_backend.py``. No BLAS runs
-    inside, so there is no MKL-width term (unlike ``block_pair_gemm``). The scratch
-    is a per-row one for **multi-entry** rows only: an empty row adds an exact +0.0, and
-    a single-entry row's scratch would hold ``0 + t``, to elements that never hold -0.0
-    (the output starts zero-filled and only ever accumulates), so neither needs it and
-    skipping both changes no bit — which removed the output-sized zeroing and read-back
-    that was most of the kernel's traffic.
-    """
-    return _STATE["module"].sparse_pair_dot(am_data, am_offset, csr_values, csr_indices,
-                                            csr_indptr, csr_meta, pairs, dims, out_data,
-                                            out_offset, n_threads)
-
-
-def _block_pack(src: np.ndarray, src_offset: np.ndarray, shapes: np.ndarray,
-                perm: np.ndarray, dst: np.ndarray, dst_offset: np.ndarray,
-                n_threads: int) -> np.ndarray:
-    """Compiled block transposition/matricization; contract as the NumPy kernel of this
-    name.
-
-    Reduction order (B10): none — pure data movement, no arithmetic of any kind, so the
-    result is **bitwise** the reference's at every thread count (blocks are independent
-    and each thread writes only its own).
-    """
-    return _STATE["module"].block_pack(src, src_offset, shapes, perm, dst, dst_offset,
-                                       n_threads)
-
-
 def _register(module) -> None:
     for name, impl in (("native_probe", _native_probe),
                        ("connections_scan", _connections_scan),
-                       ("block_pair_gemm", _block_pair_gemm),
-                       ("sparse_pair_dot", _sparse_pair_dot),
-                       ("block_pack", _block_pack)):
+                       ):
         if not hasattr(module, name):                          # pragma: no cover - defensive
             raise ImportError("kuiva._native (build {}) does not export {!r}; rebuild "
                               "with `{}`".format(module.BUILD_ID, name, BUILD_COMMAND))

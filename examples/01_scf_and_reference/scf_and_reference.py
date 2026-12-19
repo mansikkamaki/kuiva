@@ -18,7 +18,7 @@ those two:
     Reference   the multireference starting point: the raw AO basis is orthonormalized
                 (removing linear dependence), each real orbital is expanded into a Kramers
                 pair of two-component spinors, and the two-electron integrals are
-                factorized. Everything downstream -- CI, CASSCF, DMRG, NEVPT2, the property
+                factorized. Everything downstream -- CI, CASSCF, NEVPT2, the property
                 files -- is built on this object.
 
 Spin-orbit coupling is *ingested* here but not felt yet: the SCF stays scalar and the
@@ -520,9 +520,9 @@ def main() -> int:
         ("max |E(CASCI) localized - plain|", ci_shift, "Eh",
          "an active-active rotation changes nothing", out.SCI_FMT),
     ])
-    out.note(log, "This is what a broken-symmetry guess flips, what a multi-centre")
-    out.note(log, "pseudospin export partitions, and what a tensor network wants its modes")
-    out.note(log, "ordered by. The rotation is free: the CI energy is invariant to it.")
+    out.note(log, "This is what a broken-symmetry guess flips, and the partition every")
+    out.note(log, "multi-centre analysis is stated in. The rotation is free: the CI energy")
+    out.note(log, "is invariant to it.")
 
     # ----------------------------------------------------------------------------------
     # 7. Assert. An example that only prints numbers cannot fail, and one that cannot fail

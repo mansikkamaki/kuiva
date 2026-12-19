@@ -1,12 +1,12 @@
-# Properties: moments, g values, populations, pseudospin
+# Properties: moments, g values, populations
 
 Everything upstream exists to produce **operator matrices in the basis of the spin–orbit
 eigenstates** — the effective Hamiltonian, the magnetic moments, the electric dipoles —
 which an external ITO/crystal-field code turns into what an experiment measures. Kuiva
 writes the operators and their phase-invariant reductions; intensities, radiative rates,
 Stevens decompositions and crystal-field analysis are deliberately out of scope. The file
-formats and options are on [`PropertyDump`](../reference/stages/PropertyDump.md) and
-[`PseudospinExport`](../reference/stages/PseudospinExport.md); this page is the physics.
+formats and options are on [`PropertyDump`](../reference/stages/PropertyDump.md); this page
+is the physics.
 
 ## The operator matrices
 
@@ -29,8 +29,8 @@ d^{IJ}_k = -\Big( \sum_{tu} (r - R_G)_{k,tu}\, \gamma^{IJ}_{tu}
 ```
 
 Everything is one-electron, so nothing beyond the one-particle transition densities is ever
-needed, however large the CI; on the tensor-network route the same densities come from
-network contractions. Three built-in decisions:
+needed, however large the CI.
+Three built-in decisions:
 
 - ⚠ **The nuclear term is on the diagonal only** — off the diagonal it would invent a
   transition dipole proportional to the nuclear charge. A diagonal element of $`d`$ is a
@@ -72,7 +72,7 @@ M_{ij} = \mathrm{Tr}_b\!\left( \mu_i\, \mu_j \right) \quad [\mu_B^2],
 invariant under any unitary on the block. $`M`$ is the block analogue of the g tensor
 [[179]](../references.md#r179):
 
-- **Kramers doublet** ($`d = 2`$): with the pseudospin convention
+- **Kramers doublet** ($`d = 2`$): with the effective-spin convention
   $`\mu_i = -\tfrac12 \mu_B \sum_k g_{ik}\sigma_k`$ [[180]](../references.md#r180),
   $`M = \tfrac12 \mu_B^2\, g g^{\mathsf T}`$, so the principal g values are
   $`\sqrt{\mathrm{eig}(2M/\mu_B^2)}`$.
@@ -155,17 +155,3 @@ is attributed by atomic *character* rather than by whose functions describe it
 are spinor-density decompositions, not orbitals
 ([Reference](../reference/stages/Reference.md#write_moldenpath-columns-)).
 
-## The pseudospin export
-
-The multi-site deliverable: the local-multiplet model of the tensor network
-([dmrg](dmrg.md#densities-and-the-local-multiplet-model)) gives per magnetic site a
-$`d_k`$-dimensional multiplet space, named a **pseudospin** $`\tilde S_k = (d_k - 1)/2`$; the
-effective Hamiltonian and moment operators are written on the ordered pseudospin product
-basis with the unitary mapping the ab initio states onto it. The $`M`$ labelling inside each
-site space is self-consistent and stated: descending moment projection along a stated axis
-— by default the site's principal magnetic axis, the largest-eigenvalue eigenvector of the
-site's $`M_{ij}`$ [[179]](../references.md#r179), with the Abragam–Bleaney sign convention
-$`\boldsymbol\mu = -g\mu_B\tilde{\mathbf S}`$ [[180]](../references.md#r180) — while
-per-state **phases are never canonicalized** (a phase convention is the consumer's job).
-Validation of the export goes through the phase-invariant reductions above, only; no test
-may compare an element.

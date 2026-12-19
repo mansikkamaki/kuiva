@@ -321,6 +321,19 @@ def test_stability_follow_finds_the_lower_solution():
     assert lower.energy < saddle.energy - 0.1
 
 
+def test_an_open_shell_is_checked_by_default_and_a_closed_shell_is_not(kuiva_caplog):
+    """⚠ The default ``stability="auto"``: an open-shell reference is checked and a saddle is
+    **warned on, not moved** — the same energy an explicit ``"check"`` gives — while an RHF is
+    not measured at all (``None``, not ``True``). Which stationary point an open shell stops
+    on can change with the thread count, which is why the check is not left to the caller."""
+    scf = kuiva.ScalarSCF(ni_atom(), max_cycle=100, conv_tol=NI_CONV_TOL, **BASE).run()
+    assert scf.stable is False
+    assert any("internally UNSTABLE" in r.message for r in kuiva_caplog.records)
+    assert scf.energy == pytest.approx(-1518.50139, abs=1e-3)       # not followed
+    closed = kuiva.ScalarSCF(hf_molecule(), **BASE).run()
+    assert closed.stable is None
+
+
 def test_stability_check_warns_without_re_solving(kuiva_caplog):
     scf = kuiva.ScalarSCF(ni_atom(), max_cycle=100, conv_tol=NI_CONV_TOL,
                           stability="check", **BASE).run()
@@ -440,3 +453,17 @@ def test_second_order_converges_what_the_diis_iteration_cannot():
                               **BASE).run()
     assert rescued.converged
     assert rescued.energy == pytest.approx(-1124.156078, abs=1e-4)
+
+
+def test_the_orbital_gradient_threshold_defaults_to_pyscfs_and_refuses_nonsense():
+    """``conv_tol_grad`` is a plain knob whose default is PySCF's own ``sqrt(conv_tol)``.
+
+    ⚠ A tighter *default* was measured and rejected: on Ce(3+) 4f^1, whose SCF reached
+    different points at different thread counts, 1e-7 moved no energy by more than 1e-10 Eh —
+    which stationary point is reached is settled by ``stability="follow"``, not by the gradient.
+    """
+    from kuiva.interface.pyscf_bridge import resolve_conv_tol_grad
+    assert resolve_conv_tol_grad(None, 1e-10) == pytest.approx(1e-5)
+    assert resolve_conv_tol_grad(1e-7, 1e-10) == 1e-7
+    with pytest.raises(ValueError, match="must be > 0"):
+        resolve_conv_tol_grad(0.0, 1e-10)

@@ -658,12 +658,9 @@ def pauli_decompose(h: np.ndarray) -> "tuple":
     of the four sums. ``A`` and ``B_c`` are complex in general; for a Hermitian ``H`` all four
     come out Hermitian.
 
-    ⚠ **What it is for: separating the orbital and spin *mechanisms* of one operator.** The
-    four-component hyperfine field, ``(a x sigma)_u (sigma.p)``, expands as
-    ``(a x p)_u (x) 1 + (spin-dependent)``; the first term is the orbital (PSO-like) mechanism
-    and carries Dirac's ``g = 2`` untouched, the second is the Fermi-contact/spin-dipole
-    mechanism and is what the ``g_e - 2`` anomaly multiplies. Nothing else in this project
-    distinguishes them, and a decomposition that projected — as the time-even one does — would
+    ⚠ **What it is for: separating the orbital and spin *mechanisms* of one operator.**
+    Nothing else in this project distinguishes them, and a decomposition that projected — as the
+    time-even one does — would
     return zero on a time-odd operator and look like a vanishing spin mechanism.
     """
     h = np.asarray(h)

@@ -202,4 +202,3 @@ def test_map_reservation_refuses_before_allocating(monkeypatch):
     with pytest.raises(res.MemoryLimitError) as excinfo:
         CASSpace(16, 8)
     assert "excitation map" in str(excinfo.value).lower()
-    assert "dmrg" in str(excinfo.value).lower()

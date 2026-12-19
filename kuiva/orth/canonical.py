@@ -1,7 +1,7 @@
 """Canonical orthogonalization and linear-dependence removal.
 
 The orthonormal working basis is the fundamental object of the code: it is what the
-spinor expansion, the integral transformation, CI, DMRG and NEVPT2 are all built on, and it
+spinor expansion, the integral transformation, CI and NEVPT2 are all built on, and it
 is where the contraction-type complexity of the front-end stops. Producing it is one explicit, tested,
 threshold-controlled step, performed here and nowhere else.
 

@@ -31,9 +31,6 @@ other.
 
 ## Contents
 
-Pages marked *in preparation* exist in the plan but are not yet written; they gain links as
-they land.
-
 ### Getting started
 
 | page | contents |
@@ -42,7 +39,7 @@ they land.
 | [configuration](guide/configuration.md) | `defaults.conf`, environment variables, the thread budget, the memory limit, the scratch directory |
 | [clusters](guide/clusters.md) | batch scripts, wall-clock deadlines, signal handling, checkpointing and restart, caches on shared filesystems |
 | [first calculation](guide/first-calculation.md) | one complete calculation, start to finish, every line explained |
-| [workflows](guide/workflows.md) | state-average design, double shells, broken-symmetry references, carrying orbitals between basis sets, embedding, spin-free runs, NEVPT2, the tensor-network route |
+| [workflows](guide/workflows.md) | state-average design, double shells, broken-symmetry references, carrying orbitals between basis sets, embedding, spin-free runs, NEVPT2 |
 
 ### The methods
 
@@ -53,21 +50,20 @@ they land.
 | [soc](methods/soc.md) | the spinor basis, Kramers pairs, two-electron spin–orbit coupling by atomic mean field (X2CAMF), the molecular mean field |
 | [scf-reference](methods/scf-reference.md) | the scalar-relativistic SCF: RHF/ROHF/UHF, broken symmetry, warm starts, average of configuration |
 | [integrals](methods/integrals.md) | the orthonormal working basis, linear-dependence removal, Cholesky decomposition and density fitting, basis projection |
-| [active-spaces](methods/active-spaces.md) | selection by orbital character, ordinal windows, AVAS, the cheap CI, fragment localization, automatic selection |
+| [active-spaces](methods/active-spaces.md) | selection by orbital character, ordinal windows, AVAS, the cheap CI, fragment localization |
 | [ci](methods/ci.md) | complex determinant CI, the sigma vector, the Davidson solver, the Kramers-restricted mode |
 | [casscf](methods/casscf.md) | the state-averaged orbital optimization, the gradient, state selection and its diagnostics, adaptive solvers |
-| [dmrg](methods/dmrg.md) | the tree tensor network solver: TTNO, sweeps, truncation, densities, local multiplets |
 | [nevpt2](methods/nevpt2.md) | strongly contracted NEVPT2 in spinor second quantization: the Dyall Hamiltonian, the eight excitation classes, degenerate manifolds |
 | [symmetry](methods/symmetry.md) | abelian double groups, orbital and state labels, classification by the full double group |
-| [properties](methods/properties.md) | magnetic moments and g values, electric dipoles, phase-invariant analysis, populations, term assignment, the pseudospin mapping |
+| [properties](methods/properties.md) | magnetic moments and g values, electric dipoles, phase-invariant analysis, populations, term assignment |
 
 ### The reference
 
 | page | contents |
 |---|---|
-| [stages](reference/stages/README.md) | the shared stage contract, plus one page per class: [Molecule](reference/stages/Molecule.md) (and `Environment`, `CustomBasis`), [ScalarSCF](reference/stages/ScalarSCF.md), [Reference](reference/stages/Reference.md), [AutoCAS](reference/stages/AutoCAS.md), [CheapCI](reference/stages/CheapCI.md), [CASSCF](reference/stages/CASSCF.md), [CASCI](reference/stages/CASCI.md), [NEVPT2](reference/stages/NEVPT2.md), [PropertyDump](reference/stages/PropertyDump.md), [PseudospinExport](reference/stages/PseudospinExport.md) |
+| [stages](reference/stages/README.md) | the shared stage contract, plus one page per class: [Molecule](reference/stages/Molecule.md) (and `Environment`, `CustomBasis`), [ScalarSCF](reference/stages/ScalarSCF.md), [Reference](reference/stages/Reference.md), [CheapCI](reference/stages/CheapCI.md), [CASSCF](reference/stages/CASSCF.md), [CASCI](reference/stages/CASCI.md), [NEVPT2](reference/stages/NEVPT2.md), [PropertyDump](reference/stages/PropertyDump.md) |
 | [api](reference/api.md) | the function layer beneath the stage classes, the top-level readers, and the extras |
-| [files](reference/files.md) | the stored products as contracts: the checkpoint files, the property dump, the pseudospin export, molden files, the Slater-Condon file |
+| [files](reference/files.md) | the stored products as contracts: the checkpoint files, the property dump, molden files, the Slater-Condon file |
 | [options index](reference/options-index.md) | one flat table from every option name to where it is documented |
 | [environment variables](reference/environment-variables.md) | every `KUIVA_*` variable in one place |
 

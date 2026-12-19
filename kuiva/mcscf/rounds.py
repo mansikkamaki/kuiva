@@ -47,10 +47,8 @@ Three rules bind what happens at the edges, and none of them silently picks a nu
   the optimizer cold rather than transporting L-BFGS pairs across two surfaces. That is the
   same rule a checkpoint applies across a process boundary.
 
-This module knows nothing about CI, tensor networks or integrals: the caller supplies a
-``resolve`` and an ``optimize`` closure and the loop drives them, so the conventional CI and
-the tensor-network route share one implementation of the loop and differ only in what a rung
-and a macro-iteration cost.
+This module knows nothing about CI or integrals: the caller supplies a ``resolve`` and an
+``optimize`` closure and the loop drives them.
 """
 from __future__ import annotations
 

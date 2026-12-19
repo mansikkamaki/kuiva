@@ -22,10 +22,6 @@ What each group can actually fail on, which is the test of a check's worth:
   on the new code alone;
 * the **rotation mask**, asserted structurally (no inter-irrep parameters exist) *and* by
   outcome (a masked CASSCF reaches the unconstrained energy where the symmetry is not broken);
-* the **tensor network**, where the label is a conserved quantum number rather than a
-  classification: a labelled solve must reproduce the exact CI in the sector it targets, and
-  a different sector must reproduce that sector's lowest CI root — which is a statement no
-  amount of internal consistency can substitute for.
 """
 import ast
 import logging
@@ -35,7 +31,6 @@ import numpy as np
 import pytest
 
 from kuiva.ci.davidson import davidson, davidson_sector
-from kuiva.dmrg.block import QuantumNumber
 from kuiva.interface.api import (Molecule, active_space_for, casci, casscf,
                                  spinor_reference)
 from kuiva.mcscf.casci import FullCISolver
@@ -45,7 +40,7 @@ from kuiva.symm import (analyze, ao_operation, detect_operations, group_operatio
 from kuiva.symm.groups import C1, C2H_Z, C2Z, CI, CS_XY, GROUPS
 from kuiva.symm.report import character_text
 from kuiva.symm.sectors import (SectorTable, assert_sector_symmetry, determinant_labels,
-                                mode_bases, resolve_state_request, sector_violation)
+                                resolve_state_request, sector_violation)
 
 #: Agreement demanded between a per-irrep solve and the same states picked out of the general
 #: lowest-n spectrum. They are eigenvalues of the same operator reached by two routes, so the
@@ -69,9 +64,13 @@ def n2_reference():
     return spinor_reference(n2_molecule(), screening="none", memory_gb=6.0)
 
 
+#: Spinors 8..17: 3sigma_g, the pi_u pair and the pi_g pair, each degenerate pair WHOLE.
+#: ⚠ 8..15 took one pi_g member, whose identity is the eigensolver's roundoff choice (the
+#: rotation inside the pair differed by 36 degrees between one and four threads), and the
+#: selection is now refused for it.
 @pytest.fixture(scope="module")
 def n2_active(n2_reference):
-    space = active_space_for(n2_reference, active=list(range(8, 16)), n_active_elec=6)
+    space = active_space_for(n2_reference, active=list(range(8, 18)), n_active_elec=6)
     ints = CASIntegrals.build(n2_reference.factors, n2_reference.h_one_electron(),
                               n2_reference.spinors_in_ao(), space.spaces,
                               e_nuc=n2_reference.data.e_nuc)
@@ -91,13 +90,10 @@ def test_the_label_vocabulary_depends_on_no_consumer():
     """⚠ Nothing in :mod:`kuiva.symm` may import a package that consumes labels.
 
     A shared primitive living inside its first consumer makes every later consumer look like a
-    special case of it, and there are four here — the front end, the CI, the orbital optimizer
-    and the tensor network. The one exception is deliberate and is checked to stay function-
-    local: the tensor network's ``QuantumNumber``/``ModeBasis`` are *constructed* on its behalf,
-    so ``kuiva.dmrg`` is imported **inside** the function that builds them and never at module
-    scope, which is what keeps ``import kuiva.symm`` from dragging the network layer in.
+    special case of it, and there are several here — the front end, the CI and the orbital
+    optimizer among them.
     """
-    forbidden = ("ci", "mcscf", "rdm", "dmrg", "interface", "props", "pt", "qc", "amf",
+    forbidden = ("ci", "mcscf", "rdm", "interface", "props", "pt", "amf",
                  "integrals", "extras", "io", "orth", "x2c")
     offenders = []
     for path in _module_files(REPO / "kuiva" / "symm"):
@@ -128,11 +124,12 @@ def test_the_label_vocabulary_depends_on_no_consumer():
 
 
 def test_importing_the_vocabulary_costs_nothing():
-    """``import kuiva.symm`` must not pull in PySCF, the CI or the tensor network."""
+    """``import kuiva.symm`` must not pull in PySCF, the CI or another consumer of the labels."""
     import subprocess
     import sys as _sys
     code = ("import sys, kuiva.symm; "
-            "print([m for m in ('pyscf', 'kuiva.dmrg', 'kuiva.mcscf', 'kuiva.ci', "
+            "print([m for m in ('pyscf', "
+            "'kuiva.mcscf', 'kuiva.ci', "
             "'kuiva.interface') if m in sys.modules])")
     out = subprocess.run([_sys.executable, "-c", code], capture_output=True, text=True,
                          cwd=str(REPO))
@@ -404,7 +401,7 @@ def test_a_determinants_label_is_the_group_sum_of_its_occupied_spinors():
 def test_the_sectors_partition_the_determinant_space(n2_active):
     space, _ = n2_active
     from kuiva.ci.strings import CASSpace
-    cas = CASSpace(8, 6, build_map=False)
+    cas = CASSpace(10, 6, build_map=False)
     table = SectorTable.build(cas.occupations(), space.labels.labels, space.labels.group)
     assert sum(table.sizes().values()) == cas.ndet
     assert set(np.unique(table.sector_of)) == set(range(table.n_sectors))
@@ -413,7 +410,7 @@ def test_the_sectors_partition_the_determinant_space(n2_active):
 def test_an_empty_or_unknown_sector_is_refused_naming_the_available_ones(n2_active):
     space, _ = n2_active
     from kuiva.ci.strings import CASSpace
-    cas = CASSpace(8, 6, build_map=False)
+    cas = CASSpace(10, 6, build_map=False)
     table = SectorTable.build(cas.occupations(), space.labels.labels, space.labels.group)
     with pytest.raises(ValueError, match="is not an irrep"):
         resolve_state_request({"Xx": 1}, table)
@@ -513,14 +510,14 @@ def test_per_irrep_selection_reproduces_a_dense_diagonalization_of_the_sector(n2
     from kuiva.ci.strings import CASSpace, hamiltonian_matrix
 
     space, ints = n2_active
-    cas = CASSpace(8, 6, build_map=False)
+    cas = CASSpace(10, 6, build_map=False)
     h = np.ascontiguousarray(ints.h_active_effective())
     eri = ints.active_eri()
     dense = np.asarray(hamiltonian_matrix(cas.determinants(), h, eri).todense())
     table = SectorTable.build(cas.occupations(), space.labels.labels, space.labels.group)
 
     want = {"Ag": 2, "Bu": 3}
-    solver = FullCISolver(8, 6, n_states=want, symmetry=space.labels, enforce_kramers=False)
+    solver = FullCISolver(10, 6, n_states=want, symmetry=space.labels, enforce_kramers=False)
     solver.solve(ints)
 
     expected, union = [], []
@@ -545,7 +542,7 @@ def test_a_degenerate_block_of_two_sectors_is_classified_as_the_block(n2_active)
     the leakage stays zero.
     """
     space, ints = n2_active
-    solver = FullCISolver(8, 6, n_states=4, symmetry=space.labels, enforce_kramers=False)
+    solver = FullCISolver(10, 6, n_states=4, symmetry=space.labels, enforce_kramers=False)
     solver.solve(ints)
     assert solver.last.sector_leakage < 1e-10
     # every reported name is either one irrep or an explicit sum of the block's irreps
@@ -559,9 +556,9 @@ def test_a_per_irrep_solve_costs_fewer_applications_of_h(n2_active):
     """The other half of the point: a sector's ``n`` roots cost ``n`` roots, not however many
     roots of the full spectrum happen to lie below them."""
     space, ints = n2_active
-    general = FullCISolver(8, 6, n_states=5, symmetry=space.labels, enforce_kramers=False)
+    general = FullCISolver(10, 6, n_states=5, symmetry=space.labels, enforce_kramers=False)
     general.solve(ints)
-    per_irrep = FullCISolver(8, 6, n_states={"Ag": 2, "Bu": 3}, symmetry=space.labels,
+    per_irrep = FullCISolver(10, 6, n_states={"Ag": 2, "Bu": 3}, symmetry=space.labels,
                              enforce_kramers=False)
     per_irrep.solve(ints)
     assert per_irrep.last.n_apply < general.last.n_apply
@@ -569,7 +566,7 @@ def test_a_per_irrep_solve_costs_fewer_applications_of_h(n2_active):
 
 def test_the_state_table_names_the_irrep_and_reports_the_leakage(n2_active):
     space, ints = n2_active
-    solver = FullCISolver(8, 6, n_states=4, symmetry=space.labels, enforce_kramers=False)
+    solver = FullCISolver(10, 6, n_states=4, symmetry=space.labels, enforce_kramers=False)
     result = solver.solve_active(np.ascontiguousarray(ints.h_active_effective()),
                                  ints.active_eri(), e_core=ints.e_core)
     assert result.irreps is not None and len(result.irreps) == 4
@@ -578,7 +575,7 @@ def test_the_state_table_names_the_irrep_and_reports_the_leakage(n2_active):
 
 def test_a_per_irrep_request_without_labels_is_refused():
     with pytest.raises(ValueError, match="needs irrep labels"):
-        FullCISolver(8, 6, n_states={"Ag": 1})
+        FullCISolver(10, 6, n_states={"Ag": 1})
 
 
 def test_kramers_restricted_and_per_irrep_selection_combine_over_conjugate_pairs(n2_active):
@@ -606,9 +603,9 @@ def test_the_symmetry_mode_is_part_of_the_space_key(n2_active):
     not be transported onto it — and a solver *without* one keeps the key it always had, so
     no checkpoint written before symmetry existed is silently downgraded to a cold start."""
     space, _ = n2_active
-    plain = FullCISolver(8, 6, n_states=2)
-    classified = FullCISolver(8, 6, n_states=2, symmetry=space.labels)
-    selected = FullCISolver(8, 6, n_states={"Ag": 2}, symmetry=space.labels,
+    plain = FullCISolver(10, 6, n_states=2)
+    classified = FullCISolver(10, 6, n_states=2, symmetry=space.labels)
+    selected = FullCISolver(10, 6, n_states={"Ag": 2}, symmetry=space.labels,
                             enforce_kramers=False)
     assert plain.space_key() == classified.space_key()
     assert selected.space_key() != plain.space_key()
@@ -618,7 +615,7 @@ def test_the_symmetry_mode_is_part_of_the_space_key(n2_active):
 def test_the_boundary_diagnostic_reports_the_tightest_sector(n2_active):
     from kuiva.mcscf.casci import state_average_boundary
     space, ints = n2_active
-    solver = FullCISolver(8, 6, n_states={"Ag": 1, "Bu": 2}, symmetry=space.labels,
+    solver = FullCISolver(10, 6, n_states={"Ag": 1, "Bu": 2}, symmetry=space.labels,
                           enforce_kramers=False)
     solver.solve(ints)
     report = state_average_boundary(solver, ints, margin=2, where="test orbitals")
@@ -645,7 +642,7 @@ def test_the_rotation_mask_removes_every_inter_irrep_parameter(n2_active, n2_ref
 def test_a_masked_casscf_reaches_the_unconstrained_energy(n2_reference):
     """Where the symmetry is not spontaneously broken the constraint costs nothing, and the
     labels are then exact at convergence rather than only at the start."""
-    kwargs = dict(active=list(range(8, 16)), n_active_elec=6, n_states=1, max_iter=40,
+    kwargs = dict(active=list(range(8, 18)), n_active_elec=6, n_states=1, max_iter=40,
                   report=False)
     masked = casscf(n2_reference, preserve_symmetry=True, **kwargs)
     free = casscf(n2_reference, **kwargs)
@@ -654,56 +651,3 @@ def test_a_masked_casscf_reaches_the_unconstrained_energy(n2_reference):
     assert masked.ci.sector_leakage < 1e-12
 
 
-# --- The tensor-network quantum number -------------------------------------------------------
-
-def test_a_cyclic_quantum_number_reduces_and_propagates_its_moduli():
-    """⚠ A finite cyclic group is not a subgroup of the integers: without the modulus, terms
-    the group allows (a shift of exactly one full turn) look forbidden, and every one of them
-    would be dropped from the Hamiltonian while staying Hermitian and plausible."""
-    a = QuantumNumber(1, 3, moduli=(None, 4))
-    b = QuantumNumber(1, 3, moduli=(None, 4))
-    assert tuple(a + b) == (2, 2)
-    assert (a + b).moduli == (None, 4)
-    assert tuple(a + b + b) == (3, 1)
-    assert tuple(-a) == (-1, 1)
-    # an unlabelled identity still works, which is what keeps every existing call site valid
-    assert tuple(a + QuantumNumber.zero(2)) == (1, 3)
-    with pytest.raises(ValueError, match="moduli differ"):
-        a + QuantumNumber(1, 1, moduli=(None, 2))
-
-
-def test_mode_bases_carry_the_label_of_the_occupied_spinor():
-    labels = np.array([[1], [3]], dtype=int)
-    bases = mode_bases(labels, C2Z)
-    assert tuple(bases[0].charges[0]) == (0, 0)
-    assert tuple(bases[0].charges[1]) == (1, 1)
-    assert tuple(bases[1].charges[1]) == (1, 3)
-    assert bases[0].charges[1].moduli == (None, 4)
-
-
-@pytest.mark.slow
-def test_a_labelled_network_reproduces_the_exact_ci_in_the_sector_it_targets(n2_active):
-    """The claim the widening is for: the label is a **conserved quantum number** of the
-    network, not a classification of its output. A solve targeted at one sector must equal
-    that sector's lowest CI root, and the default target must equal the global ground state.
-    """
-    from kuiva.dmrg.solver import DMRGSolver
-    space, ints = n2_active
-    exact = FullCISolver(8, 6, n_states=1)
-    e_exact, gamma, _ = exact.solve(ints)
-
-    network = DMRGSolver(6, max_bond=64, n_roots=1, max_sweeps=40,
-                         symmetry=space.labels, seed=3)
-    e_net, gamma_net, _ = network.solve(ints)
-    assert e_net == pytest.approx(e_exact, abs=1e-10)
-    assert np.max(np.abs(gamma_net - gamma)) < 1e-8
-    assert tuple(network._state.charge)[0] == 6
-
-    excited = FullCISolver(8, 6, n_states={"Bu": 1}, symmetry=space.labels,
-                           enforce_kramers=False)
-    e_bu, _, _ = excited.solve(ints)
-    targeted = DMRGSolver(6, max_bond=64, n_roots=1, max_sweeps=40,
-                          symmetry=space.labels, sector="Bu", seed=3)
-    e_net_bu, _, _ = targeted.solve(ints)
-    assert e_net_bu == pytest.approx(e_bu, abs=1e-10)
-    assert e_net_bu > e_net

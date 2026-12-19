@@ -1,11 +1,12 @@
 """Multiconfigurational SCF: the shared orbital optimizer and the cheap pre-optimizer.
 
 ``orbopt`` is the **single** state-averaged orbital optimizer — RDMs in,
-orbital rotation out — consumed identically by the cheap CI here, by conventional-CI CASSCF
-and by DMRG-CASSCF. ``preopt`` is the cheap pre-optimization CI.
+orbital rotation out — consumed identically by the cheap CI here and by conventional-CI
+CASSCF.
+``preopt`` is the cheap pre-optimization CI.
 
 ``adaptive`` and ``events`` extend that contract to solvers whose *internal space* adapts (a
-selected CI, later a DMRG): ``adaptive`` defines the four-method protocol, ``events`` the
+selected CI): ``adaptive`` defines the four-method protocol, ``events`` the
 outer controller that owns the space changes. The step engines in ``orbopt`` are unchanged and
 are shared by both drivers.
 

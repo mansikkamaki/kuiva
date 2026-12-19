@@ -41,7 +41,7 @@ allow_overcommit = false  # downgrade every memory refusal to a warning
 
 [scratch]
 # Like memory_gb, scratch_dir has NO built-in default and no $TMPDIR/cwd fallback: any
-# scratch use (a factor spill, an out-of-core decomposition, network environment paging)
+# scratch use (a factor spill or an out-of-core decomposition, for example)
 # refuses until it is set here or with $KUIVA_SCRATCH. Pick a real disk with room, never
 # a RAM-backed tmpfs. Calculations that never touch scratch do not need it.
 # scratch_dir = /scratch/$USER
@@ -116,9 +116,9 @@ Three things to understand about what the number means:
 Like the memory limit, `scratch_dir` has **no built-in default and no `$TMPDIR`/cwd
 fallback**: a guessed location lands on an unvetted filesystem, and a RAM-backed `/tmp`
 would spend exactly the memory a spill exists to save. Any scratch use — an integral-factor
-spill (`factors="scratch"`), an out-of-core Cholesky decomposition (`factors="streamed"`),
-tensor-network environment paging — refuses with the knob named until `scratch_dir` (or
-`$KUIVA_SCRATCH`) is set. Calculations that never touch scratch do not need it.
+spill (`factors="scratch"`), an out-of-core Cholesky decomposition (`factors="streamed"`)
+— refuses with the knob named until `scratch_dir` (or `$KUIVA_SCRATCH`) is set.
+Calculations that never touch scratch do not need it.
 
 Pick a real disk with room — on a cluster, the node-local or parallel scratch filesystem,
 never a RAM-backed tmpfs.
@@ -131,9 +131,8 @@ export KUIVA_NUM_THREADS=4        # the total this calculation may use
 
 That is the whole knob. Kuiva then spends it where the stage needs it — on the threaded BLAS
 in a dense stage such as the integral transform, and on the compiled kernels in a
-tensor-network sweep, where a threaded BLAS measurably buys nothing and is charged for the
-spin-wait anyway. Run the network solver at a small thread width and read its CPU-second
-figures accordingly. The precedence is: explicit argument > `KUIVA_NUM_THREADS` >
+kernel-bound region such as the determinant connection scan.
+The precedence is: explicit argument > `KUIVA_NUM_THREADS` >
 `OMP_NUM_THREADS` > every core the process is allowed to run on.
 
 At startup Kuiva **measures** whether the BLAS in the process actually threads at the width

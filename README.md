@@ -7,8 +7,8 @@ systems — 5d transition metals, lanthanides, actinides, and single-molecule ma
   level rather than at SCF, so the reference orbitals stay real and easy to converge.
 - **Two-electron spin–orbit coupling by default** (atomic mean-field X2C, X2CAMF), which is
   what makes computed spin–orbit splittings quantitative rather than 5–30% too large.
-- **Conventional complex determinant CI or an in-house tree tensor network** (DMRG/TTNS) for
-  the CI step, sharing one state-averaged orbital optimizer.
+- **Conventional complex determinant CI** for the CI step, under one state-averaged orbital
+  optimizer.
 - **SC-NEVPT2** for dynamic correlation, re-derived in spinor second quantization.
 - **The deliverable is a file**: the effective Hamiltonian, the magnetic-moment and
   electric-dipole operators in the basis of the spin–orbit eigenstates, for an external
@@ -18,7 +18,9 @@ A calculation is a short **Python script**, not a text input file: one object pe
 stage, each built from the finished stage before it.
 
 > **This is an early release, usable for production work with care.** Read
-> [what not to trust](docs/limitations.md) before trusting a number.
+> [what not to trust](docs/limitations.md) before trusting a number. Public releases do not
+> include every component under development; the manual documents exactly the code it ships
+> with.
 
 ## Documentation
 
@@ -101,13 +103,13 @@ pytest                     # the default suite: fast tests only, ~8 minutes
 
 ## Versioning
 
-**Version 0.55.0.** `MAJOR.MINOR.PATCH`; while the leading digit is 0 the interface is not
+**Version 0.59.1.** `MAJOR.MINOR.PATCH`; while the leading digit is 0 the interface is not
 yet stable and a breaking change moves `MINOR`. Every commit carries a version bump, so a
 version identifies exactly one state of the code — the run banner prints it and every
 stored product records it:
 
 ```python
-import kuiva; kuiva.__version__          # '0.55.0'
+import kuiva; kuiva.__version__          # '0.59.1'
 ```
 
 Independent of it, checkpoints carry a `schema_version` and the plain-text products a
