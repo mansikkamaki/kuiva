@@ -13,9 +13,9 @@ Kuiva computes in **Hartree atomic units** throughout. The user-facing surfaces 
 | quantity | unit | notes |
 |---|---|---|
 | geometry input | Angstrom | the `Molecule` default (`unit="Bohr"` to override) |
-| total and relative energies | hartree (Eh) | printed at 1e-8 Eh, matching the meaningful tolerance |
+| total and relative energies | hartree (Eh) | printed with 12 decimals; the meaningful tolerance is 1e-8 Eh |
 | spectroscopic gaps and splittings | cm⁻¹ | 1 Eh = 219 474.631 363 2 cm⁻¹ |
-| magnetic moments | Bohr magneton (μ_B) | printed at 1e-5 μ_B |
+| magnetic moments | Bohr magneton (μ_B) | printed with 6 decimals; the meaningful tolerance is 1e-5 μ_B |
 | electric dipoles | atomic units (e·a₀) | |
 
 ⚠ **One deliberate exception to "input is Angstrom": a bare `(x, y, z)` tuple given as a
@@ -185,10 +185,9 @@ moment matrices between programs is meaningless, and no page in this documentati
 it.
 
 A related convention used throughout: a **degenerate group is truncated, kept, or dropped
-whole** — in basis-set truncation, integral factorization and perturbation-theory cutoffs
-alike — because cutting through an exact degeneracy produces Hermitian, plausible, wrong
-results. Method pages state where this rule acts in each
-context.
+whole** — in basis-set truncation, integral factorization, active-space selection and
+perturbation-theory cutoffs alike — because cutting through an exact degeneracy produces
+Hermitian, plausible, wrong results. Method pages state where this rule acts in each context.
 
 ## Miscellaneous
 

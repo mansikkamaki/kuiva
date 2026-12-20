@@ -56,10 +56,11 @@ Three facts about this expression organize the whole relativistic layer:
   [soc](soc.md). That the *same* function transforms $`h`$ and $`G`$ is the method, not a
   coincidence.
 
-The decoupling is performed **in the decontracted basis** and the result contracted back —
-as PySCF's X2C helper also does; a code that decouples in the contracted basis gets a
-different (worse) operator. Linear dependence is projected out of the four-component metric
-at 1e-7 before decoupling, keeping whole degenerate groups
+The decoupling is performed **in the decontracted basis** and the result contracted back — as
+PySCF's X2C helper also does; a code that decouples in the contracted basis gets a different
+(worse) operator. Kuiva's own decoupling — the DLU path, the mean-field correction and the
+property operators — first projects linear dependence out of the four-component metric
+(normalized to unit diagonal) at 1e-7, dropping only whole degenerate groups
 ([integrals](integrals.md#the-degenerate-group-rule)).
 
 ⚠ **Two implementations of the exact decoupling exist and they are not bitwise equal.** The
@@ -116,6 +117,11 @@ with the full **molecular** $`R`$. ⚠ It is not DLU and not cheaper in scaling 
 $`O(n_{ao}^3)`$ work stays in $`R`$); it exists because it makes the one-electron decoupling
 consistent with the atomic mean field's, for anyone measuring that difference
 ([soc](soc.md#the-asymmetry-in-x)).
+
+⚠ Picture-changed property operators exist for the exact and the DLU decoupling only: `"atom1e"`
+and `source="isolated"` are refused with them, since the operator must be transformed with the
+Hamiltonian's own decoupling. `source="isolated"` is also refused with `partition="single"`, and
+does not support a molecule containing ghost atoms.
 
 ## The nuclear charge model
 

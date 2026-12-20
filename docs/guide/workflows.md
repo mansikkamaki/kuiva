@@ -134,19 +134,18 @@ character-and-threshold ordering is something another program can reproduce.
 
 ### The filled-shell trap
 
-The same window is **required, not optional**, wherever filled shells of the same `l` lie
-below the valence one — and forgetting it fails silently, twice over. `character=(atom, l)`
-takes the **lowest** qualifying pairs, which is the valence shell only when nothing of that
-`l` is filled beneath: true for 3d and 4f, false for every p shell above the second row.
+The same window is **required, not optional**, wherever filled shells of the same `l` lie below
+the valence one — and forgetting it fails silently, twice over. `character=(atom, l)` takes the
+**lowest** qualifying pairs, which is the valence shell only when nothing of that `l` is filled
+beneath: true for 3d and 4f, false for every p shell above the second row.
 `character=("Ga", "p")` selects gallium's **2p core**, not its 4p valence electron, and the
-calculation converges and reports an entirely ordinary spectrum. A g value cannot detect it
-(a p¹ shell is Landé 2/3 whichever shell it occupies), and whether the CASSCF repairs the
-wrong starting guess depends on the Hamiltonian rather than the active space — measured, the
-same Ga selection lands on the valence answer with `screening="none"` and on a ²P splitting
-of 249 400 cm⁻¹ (against an experimental 826) with the default screening. **Count the filled
-shells of that `l` and skip them** — `("Ga", "p", 6, 6)`: 2p and 3p are six pairs — and
-check a computed splitting against a published one, which is the cheapest check that catches
-this.
+calculation converges and reports an entirely ordinary spectrum. A g value cannot detect it (a
+p¹ shell is Landé 2/3 whichever shell it occupies), and whether the CASSCF repairs the wrong
+starting guess depends on the Hamiltonian rather than the active space — measured, the same Ga
+selection lands on the valence answer with `screening="none"` and on a ²P splitting of 249 400
+cm⁻¹ (against an experimental 826) with the default screening. **Count the filled shells of that
+`l` and skip them** — `character=[("Ga", "p", 6, 6)]`: 2p and 3p are six pairs — and check a
+computed splitting against a published one, which is the cheapest check that catches this.
 
 One case of it Kuiva *can* see, and warns about: a selection whose orbitals are **entirely
 occupied** in the reference (or entirely empty) while the active electron count you asked for
@@ -168,14 +167,17 @@ is a **rotation** of them. That is what AVAS constructs [[89]](../references.md#
 ```python
 scf = kuiva.ScalarSCF(mol, atomic_reference=True).run()      # AVAS projects onto these
 cas = kuiva.CASSCF(kuiva.Reference(scf).run(),
-                   avas=dict(atom="Ti", l="d")).run()
+                   avas=dict(atom="Ti", l="d"), n_states=10).run()
 cas.avas.report()          # the projection eigenvalues, and the gap at the cut
 ```
 
-Every orbital is projected onto the free-atom valence orbitals of `(atom, l)`, the projector
-is diagonalized within the occupied and within the virtual space, and the combinations of
-large eigenvalue become the active space. `active=`, `character=` and `avas=` are three ways
-of answering one question, and exactly one may be given.
+Every orbital is projected onto the free-atom valence orbitals of `(atom, l)`, the projector is
+diagonalized within the occupied and within the virtual space, and the combinations of large
+eigenvalue become the active space. `active=`, `character=` and `avas=` are three ways of
+answering one question, and exactly one may be given. ⚠ An integer atom in `character=`, `avas=`
+and the localization sites is a **0-based** index, unlike the 1-based atom numbers of
+`configuration=`, a per-atom basis and `broken_symmetry=`; an element symbol works only where
+the element occurs once.
 
 - `threshold=` (default 0.2) is the projection eigenvalue a Kramers pair must carry. ⚠ It is
   a **selection knob, not a tolerance**: the right value is the one that falls in the gap of
@@ -234,10 +236,11 @@ is one in name only.
 
 ## Antiferromagnetically coupled centres: broken symmetry
 
-⚠ **An unrestricted SCF started the ordinary way stays symmetric.** The closed-shell density
-is a stationary point of the energy, so nothing in the iteration pushes off it: you ask for
-UHF on a coupled pair of metals, get the restricted answer, and nothing in the output says
-so. The polarization has to be put in by the starting density
+⚠ **An unrestricted SCF started the ordinary way stays symmetric.** The closed-shell density is
+a stationary point of the energy, so nothing in the iteration pushes off it: you ask for UHF on
+a coupled pair of metals, get the restricted answer, and the only sign of it is the default
+stability check, which warns when that symmetric solution is a saddle point. The polarization
+has to be put in by the starting density
 [[196]](../references.md#r196)[[197]](../references.md#r197):
 
 ```python
@@ -263,14 +266,14 @@ Two things are then reported, and **both** matter:
   swapped has the same energy and the same `<S^2>`, and is a different state; nothing but
   the signs can tell them apart.
 
-Measured on two Ti(3+) ions 4 Å apart: the ordinary UHF gives `<S^2> = 0` and zero spin on
-both metals; the broken-symmetry guess gives `<S^2> = 1.00`, `+1.00 / −1.00` electrons of
-spin, and an energy 0.29 Eh lower. ⚠ It is one of three mutually exclusive ways to start an
-SCF (with `guess_from=` and `init_guess=`), needs `reference="uhf"`, and refuses when the
-magnetic orbitals do not localize (`bs_min_population=` is the knob, and the refusal prints
-the populations). ⚠ One consequence downstream: an unrestricted spinor set is orthonormal
-but **not Kramers paired**, so an active space on a UHF reference may not be chosen as a
-contiguous spinor range — select by orbital character per spin set.
+Measured on two Ti(3+) ions 4 Å apart: the ordinary UHF gives `<S^2> = 0` and zero spin on both
+metals; the broken-symmetry guess gives `<S^2> = 1.00`, `+1.00 / −1.00` electrons of spin, and
+an energy 0.29 Eh lower. ⚠ It is one of three mutually exclusive ways to start an SCF (with
+`guess_from=` and `init_guess=`), needs `reference="uhf"`, and refuses when the magnetic
+orbitals do not localize (`bs_min_population=` is the knob, and the refusal prints the
+populations). ⚠ One consequence downstream: an unrestricted spinor set is orthonormal but **not
+Kramers paired**, so an active space on a UHF reference should not be chosen as a contiguous
+spinor range (Kuiva warns, and does not refuse) — select by orbital character per spin set.
 
 ## Carrying orbitals between calculations
 
@@ -286,14 +289,15 @@ small = kuiva.ScalarSCF(mol_svp).run()
 big   = kuiva.ScalarSCF(mol_tzvp, guess_from=small).run()   # projected onto the larger basis
 ```
 
-⚠ Two measured caveats. It buys nothing on a closed shell (Fock-build counts move by ±2,
-which is noise); the saving is real only where the SCF is hard. And there it decides *which*
-stationary point you find: on TiCl₃ the projection cut 35 Fock builds to 21 **and landed on
-a different SCF solution**, 9.7 mEh above the cold start's — internally unstable, and
-`stability="follow"` walks back to the cold-start solution to every printed digit. **So pair
-`guess_from=` with `stability=` on anything open-shell.** It cannot be combined with
-`init_guess=`, and the two calculations must be the same molecule (elements and order are
-checked; the geometry is not — carrying orbitals along a scan is the ordinary use).
+⚠ Two measured caveats. It buys nothing on a closed shell (Fock-build counts move by ±2, which
+is noise); the saving is real only where the SCF is hard. And there it decides *which*
+stationary point you find: on TiCl₃ the projection cut 35 Fock builds to 21 **and landed on a
+different SCF solution**, 9.7 mEh above the cold start's — internally unstable, and
+`stability="follow"` walks back to the cold-start solution to every printed digit. **So on
+anything open-shell heed the stability warning, which is on by default there, and pass
+`stability="follow"` to leave a saddle.** It cannot be combined with `init_guess=`, and the two
+calculations must be the same molecule (elements and order are checked; the geometry is not —
+carrying orbitals along a scan is the ordinary use).
 
 ### A CASSCF from a different basis set: `project_from=`
 
@@ -305,10 +309,14 @@ continues it where you want it (the `EXPBAS` workflow of OpenMolcas
 
 ```python
 cheap = kuiva.CASSCF(kuiva.Reference(scf_small).run(),
-                     character=("Ti", "d"), n_active=10, n_active_elec=1).run()
+                     character=("Ti", "d"), n_active=10, n_active_elec=1,
+                     n_states=10).run()
 
-cas   = kuiva.CASSCF(kuiva.Reference(scf_large).run(), project_from=cheap).run()
+cas   = kuiva.CASSCF(kuiva.Reference(scf_large).run(), project_from=cheap,
+                     n_states=10).run()
 ```
+
+The state count does not come across with the orbitals: state it again.
 
 The converged spinors are re-expressed over the target AO basis, made orthonormal again, and
 the dimensions the larger basis adds are completed from its own SCF. The source may be a
@@ -323,12 +331,12 @@ resolved against the source.) A projection replaces a `CheapCI` pre-optimization
 following it, and does not combine with `restart=`.
 
 `projection=dict(...)` configures it — `carry` (`"active"` default: the inactive and virtual
-orbitals come from the *target's own SCF*, because the source's are eigenvectors of nothing
-in the target basis and carrying them costs roughly twice the macro-iterations, measured),
-`scheme` (`"blocked"` default: re-orthonormalization space by space, so the CAS partition
-stays exact; `"symmetric"`; `"gram-schmidt"`), and `repair_pairing` (on by default: a
-converged general-complex CASSCF is entitled to leave its active orbitals far from
-Kramers-pair-aligned, and everything downstream needs pairs).
+orbitals come from the *target's own SCF*, because the source's are eigenvectors of nothing in
+the target basis and carrying them costs up to about twice the macro-iterations, measured),
+`scheme` (`"blocked"` default: re-orthonormalization space by space, so the CAS partition stays
+exact; `"symmetric"`; `"gram-schmidt"`), and `repair_pairing` (on by default: a converged
+general-complex CASSCF is entitled to leave its active orbitals far from Kramers-pair-aligned,
+and everything downstream needs pairs).
 
 ⚠ The projection reports **invariants**, not coefficient comparisons: the retained norm of
 each source orbital, the principal overlaps [[54]](../references.md#r54) between the source
@@ -463,17 +471,16 @@ pt.multiplets()                                   # barycentres beside the per-s
   energy on the pseudo-canonical spectrum, never as a count — an energy survives a basis
   change; an index does not.
 - **Intruder-state level shifts** (real [[148]](../references.md#r148) and imaginary
-  [[149]](../references.md#r149)) exist and are parameter-free by default; any applied shift
-  warns. ⚠ The intruder diagnostic warns on its own: each class's smallest energy
-  denominator is printed, and below 0.1 Eh the class leans on a perturber out of proportion
-  to its weight; below 1e-6 Eh, or at a *negative* denominator, the warning is louder,
-  because the class energy is then divergent or wrong in sign. A shift bounds the damage; it
-  does not remove the intruder — the fix is the reference (the active space, or which states
-  it averages).
-- ⚠ **Inside a degenerate CI manifold the individual per-state `E2` depend on the
-  eigensolver's arbitrary basis; the barycentre does not.** No contraction fixes this, so
-  the treatment is reporting rather than repair: `multiplets()` gives barycentres beside the
-  per-state energies, with the member spread visible.
+  [[149]](../references.md#r149)) exist and are off by default; any applied shift warns. ⚠ The
+  intruder diagnostic warns on its own: each class's smallest energy denominator is printed, and
+  below 0.1 Eh the class leans on a perturber out of proportion to its weight; below 1e-6 Eh, or
+  at a *negative* denominator, the warning is louder, because the class energy is then divergent
+  or wrong in sign. A shift bounds the damage; it does not remove the intruder — the fix is the
+  reference (the active space, or which states it averages).
+- ⚠ **Inside a degenerate CI manifold the individual per-state `E2` depend on the eigensolver's
+  arbitrary basis; the barycentre is stable against it by four to seven orders of magnitude.**
+  No contraction fixes this, so the treatment is reporting rather than repair: `multiplets()`
+  gives barycentres beside the per-state energies, with the member spread visible.
 - All eight excitation classes are a *partition* of the first-order interacting space, so a
   restricted `classes=` gives a **partial** `E2` and says so.
 - ⚠ On a `CASCI` source the total is `E(CASCI) + E2` — a different reference from
@@ -482,16 +489,18 @@ pt.multiplets()                                   # barycentres beside the per-s
 
 ## Non-Kramers ions: when the ground "doublet" is two singlets
 
-An **integer**-spin ion — Tb(3+), Ho(3+), and the lanthanide single-molecule magnets this
-code exists for — has no Kramers protection: its ground doublet is two *singlets* split by a
-tunnelling gap Δ [[182]](../references.md#r182)[[180]](../references.md#r180), and each
-arrives as a block of one state, which carries no magnetic moment (the moment belongs to the
-pair). The multiplet table prints `nan` for them — never 0, because "not defined here" is a
-different statement from "measured zero" — and the run warns, naming Δ. Group them
-explicitly:
+An **integer**-spin ion — Tb(3+), Ho(3+), and the lanthanide single-molecule magnets this code
+exists for — has no Kramers protection: its ground doublet is two *singlets* split by a
+tunnelling gap Δ [[182]](../references.md#r182)[[180]](../references.md#r180), and each arrives
+as a block of one state, which carries no magnetic moment (the moment belongs to the pair). The
+multiplet table prints `nan` for them — never 0, because "not defined here" is a different
+statement from "measured zero" — and the run warns, naming Δ. ⚠ That holds when Δ exceeds the
+degeneracy tolerance of the analysis (`tol_cm`, 1 cm⁻¹ by default). A smaller gap makes the pair
+an ordinary two-state block: its g values are printed, nothing warns, and `non_kramers` is
+`False`. Group them explicitly, with a tolerance below Δ:
 
 ```python
-for m in matrices.analyse(pseudo_doublet_tol_cm=50.0):
+for m in matrices.analyse(tol_cm=1e-3, pseudo_doublet_tol_cm=50.0):
     if m.non_kramers:
         print(m.g_z, m.tunnelling_gap_cm, m.g_transverse_residual)
 ```

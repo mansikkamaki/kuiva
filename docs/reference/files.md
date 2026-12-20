@@ -45,11 +45,12 @@ and the bare `L`/`S` blocks when requested; `[INACTIVE]` with the inactive contr
 
 
 ⚠ `H` is **diagonal** (the CI roots are the spin–orbit eigenstates — stated in the header
-because a reader from a two-step workflow expects otherwise); ⚠ **phases are arbitrary and
-never canonicalized** — validation and comparison go through the phase-invariant reductions
-only ([properties](../methods/properties.md#phase-invariant-analysis)). A dump written from
-a finished `NEVPT2` records the **hybrid protocol** in the header (`H` from perturbation
-theory, `mu` from the CASSCF states).
+because a reader from a two-step workflow expects otherwise); ⚠ **phases are arbitrary and never
+canonicalized** — validation and comparison go through the phase-invariant reductions only
+([properties](../methods/properties.md#phase-invariant-analysis)). A dump written from a
+finished `NEVPT2` records the **hybrid protocol** (`H` from perturbation theory, `mu` from the
+CASSCF states) in a leading comment line and as `nevpt2` in the provenance JSON; no `[HEADER]`
+key changes.
 
 
 ## The CASSCF checkpoint
@@ -79,21 +80,31 @@ Schema-versioned HDF5 [[3]](../references.md#r3), written by
 
 
 ⚠ **Failure semantics are the opposite of a cache's, on purpose**: a write failure is a
-`WARNING` and the run continues (losing a restart point is not losing the calculation); a
-read failure on an explicitly requested restart is an `ERROR` that propagates (silently
-starting over wastes the hours the file existed to protect). A `schema_version` mismatch
-hard-refuses; a changed source fingerprint only warns. The version bump is never what
-detects a numerically relevant change — the fingerprint is.
+`WARNING` and the run continues (losing a restart point is not losing the calculation); a read
+failure on an explicitly requested restart is an `ERROR` that propagates (silently starting over
+wastes the hours the file existed to protect). A `schema_version` mismatch hard-refuses; a
+changed source fingerprint only warns, as does a file written under a different kernel backend.
+The version bump is never what detects a numerically relevant change — the fingerprint is.
+
+The current `schema_version` is 2 (version-1 files are refused). Root attributes:
+`schema_version`, `kuiva_version`, `created`, `code_fingerprint`, `kernel_backend`, `iteration`,
+`energy`, `grad_norm`, `converged`, `n_orb`, `n_active_elec`, `space_key`, `dropped` (a JSON
+list of what was thinned away) and `metadata` (JSON: the active space, the `system` fingerprint,
+the `hamiltonian` provenance, the `state_average`). Datasets: `orbitals/coeff`,
+`orbitals/inactive`, `orbitals/active`, `orbitals/virtual`, `rdm/gamma`, `rdm/gamma2`,
+`states/energies`, `states/history`, `states/ci_vectors`, and the group `optimizer`. ⚠ A thinned
+dataset is present with zero size; `dropped` says it was thinned.
 
 ## The NEVPT2 checkpoint
 
 Written by `NEVPT2(..., checkpoint=path)`, per `(state, class)` pair — a class result is a
-handful of scalars, so the table is kilobytes whatever the active space, and the only
-cadence knob is a minimum interval (rationing filesystem calls, not bytes). ⚠ **It stores
-no reference**: the orbitals and CI vectors have one owner (the CASSCF checkpoint) and this
-file keeps a *digest* — a restart against a different reference is refused, because inside
-a degenerate manifold the CI basis is arbitrary and a barycentre computed across two bases
-would belong to neither run ([NEVPT2](stages/NEVPT2.md#checkpointing)).
+handful of scalars, so the table is kilobytes whatever the active space, and the only cadence
+knob is a minimum interval (5 s by default, rationing filesystem calls, not bytes); its
+`schema_version` is 1. ⚠ **It stores no reference**: the orbitals and CI vectors have one owner
+(the CASSCF checkpoint) and this file keeps a *digest* — a restart against a different reference
+is refused, because inside a degenerate manifold the CI basis is arbitrary and a barycentre
+computed across two bases would belong to neither run
+([NEVPT2](stages/NEVPT2.md#checkpointing)).
 
 ## Molden files
 

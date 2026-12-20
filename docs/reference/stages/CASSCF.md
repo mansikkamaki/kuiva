@@ -12,7 +12,8 @@ spin–orbit mixing step afterwards.
 
 **After `.run()`:** `.energy` (state-averaged, Eh), `.energies` (total state energies,
 ascending), `.coeff` (converged spinors, AO basis), `.converged`, `.active`, `.solver`, and
-per-solver results — `solver="ci"`: `.outcome`, `.boundary`, `.boundary_initial`.
+per-solver results — `solver="ci"`: `.outcome`, `.orbital` (the optimizer's result, with
+`.time_odd_curvature` and `.kramers_released`), `.boundary`, `.boundary_initial`.
 With `project_from=`: `.projection`. Plus
 `.spin_analysis()` and `.assign()` (below).
 
@@ -24,9 +25,9 @@ because an active space is a physical statement (elaboration:
 
 | option | meaning |
 |---|---|
-| `character=` | `(atom, l)` with `n_active=` (and `n_active_elec=`): the lowest Kramers pairs of that character; a list of `(atom, l, n_spinors[, skip_pairs])` fragments unions selections; `atom` may be a sequence of pooled centres; `threshold=` is the Löwdin cut |
+| `character=` | `(atom, l)` with `n_active=` (and `n_active_elec=`): the lowest Kramers pairs of that character; a list of `(atom, l, n_spinors[, skip_pairs])` fragments unions selections; `atom` may be a sequence of pooled centres; `threshold=` is the Löwdin cut. ⚠ An integer `atom` is a **0-based** index, unlike the 1-based numbers of a per-atom basis or `configuration=`, and an element symbol works only where the element occurs once |
 | `active=` | explicit spinor indices (or a resolved `ActiveSpace`) |
-| `avas=` | `dict(atom=..., l=..., threshold=0.2, n_shells=1, max_pairs=None)`: the AVAS projection [[89]](../../references.md#r89); needs `atomic_reference=True` on the front end and a `Reference` upstream |
+| `avas=` | `dict(atom=..., l=..., threshold=0.2, n_shells=1, max_pairs=None)` (or `shells=[(atom, l), ...]`, and `n_pairs=` in place of `threshold=`): the AVAS projection [[89]](../../references.md#r89); needs `atomic_reference=True` on the front end and a `Reference` upstream |
 | `allow_degenerate_cut=` | `False`: ⚠ a selection that splits a degenerate orbital group between spaces is **refused** ([active-spaces](../../methods/active-spaces.md#active-spaces)); `True` proceeds deliberately. Also on `CASCI` and `CheapCI` |
 
 **The states**
@@ -51,6 +52,7 @@ because an active space is a physical statement (elaboration:
 | option | default | meaning |
 |---|---|---|
 | `mode` | `"auto"` | `"quasi-newton"` (L-BFGS [[104]](../../references.md#r104)[[105]](../../references.md#r105)), `"second-order"` (augmented Hessian [[96]](../../references.md#r96)[[97]](../../references.md#r97)[[98]](../../references.md#r98)), or `"auto"` — the robust default, escalating on the **gradient** trajectory |
+| `second_order_start` | `0.0` | under `"auto"`, also switch to the second-order step once the gradient norm falls below this; `0.0` leaves only the stall test |
 | `max_iter` | `50` | total macro-iterations (counted **across** a restart, and across the rounds of an energy window) |
 | `conv_grad` | `1e-4` | orbital gradient convergence |
 | `conv_energy` | `1e-8` | energy-change convergence (both must be met) |
@@ -58,21 +60,21 @@ because an active space is a physical statement (elaboration:
 | `memory` | `10` | L-BFGS history length |
 | `active_active` | `False` | active–active rotations (redundant for a full CI; opt-in) |
 | `kramers_rotation` | `"auto"` | constrain the rotation so Kramers-paired orbitals stay paired, and every orbital space stays time-reversal closed. `"auto"` constrains wherever the incoming orbitals are paired; `True` refuses an unpaired set rather than pretending; `False` is the unconstrained rotation. ⚠ A constraint: the lowest *symmetric* solution, unless the stability test below releases it ([casscf](../../methods/casscf.md#keeping-the-orbitals-kramers-paired)) |
-| `kramers_stability` | `"auto"` | at the converged point, measure the lowest curvature of the orbital Hessian along the time-odd rotations the constraint forbade, and **release** the constraint where it is negative (an even active electron count only). `"auto"` measures where a release could act, `True` measures wherever the rotation was constrained and reports, `False` never measures. Costs 20–30 Hessian-vector products once ([casscf](../../methods/casscf.md#releasing-the-constraint-is-the-symmetric-solution-a-minimum)) |
+| `kramers_stability` | `"auto"` | at the converged point, measure the lowest curvature of the orbital Hessian along the time-odd rotations the constraint forbade, and **release** the constraint where it is negative (an even active electron count only). `"auto"` measures where a release could act, `True` measures wherever the rotation was constrained and reports, `False` never measures. An explicit `kramers_rotation=True` is never released. Costs typically 20–30 Hessian-vector products once ([casscf](../../methods/casscf.md#releasing-the-constraint-is-the-symmetric-solution-a-minimum)) |
 | `callback` | `None` | `callback(info)` after every macro-iteration; returning `False` stops the run |
 
-⚠ **It is the orbital problem that decides `mode`, not the CI cost**: `mode="second-order"`
-is the right explicit choice for a heavy element or a large state average —
-a caller decision, deliberately not inferred. If you set it, give `max_iter` room to survive
-the escalation delay.
+⚠ **It is the orbital problem that decides `mode`, not the CI cost**: `mode="second-order"` is
+the right explicit choice for a heavy element or a large state average — a caller decision,
+deliberately not inferred. Under `"auto"`, give `max_iter` room to survive the escalation delay:
+the gradient trajectory is judged over 15 macro-iterations.
 
 **Lifecycle** (full treatment: [running on clusters](../../guide/clusters.md))
 
 | option | default | meaning |
 |---|---|---|
-| `checkpoint` | `None` | schema-versioned HDF5, written every macro-iteration under the adaptive budget; the converged write is unconditional |
+| `checkpoint` | `None` | schema-versioned HDF5, written every macro-iteration under the adaptive budget; the converged write ignores the cadence rules, and only the size budget can stop it (with a warning) |
 | `restart` | `None` | resume a run; the file **checks** the restated settings — a different active space or state average is refused |
-| `checkpoint_options` | `{}` | the cadence knobs (`budget_gb`, `min_interval_seconds`, …) |
+| `checkpoint_options` | `{}` | the cadence knobs: `budget_gb` [GB], `min_interval` [s], `cost_fraction`, `ci_vectors` |
 | `deadline` | `None` | `None` / a duration / `"slurm"` / `"queue"` / `"auto"`; resolved at construction |
 | `signals` | `None` | `True` (TERM/USR1/USR2) or a sequence of names; resolved at construction |
 | `project_from` | `None` | start from a finished stage of the same molecule in a **different basis**; `projection=dict(carry=, scheme=, repair_pairing=)` configures it ([workflows](../../guide/workflows.md#a-casscf-from-a-different-basis-set-project_from)) |
@@ -88,10 +90,10 @@ the escalation delay.
 | `max_iter` | `300` | Davidson iteration budget |
 | `max_subspace`, `block` | auto | subspace and block-size controls |
 | `backend` | `None` | kernel-backend override for this solve |
-| `kramers` | `"general"` | `"restricted"`: the time-reversal-adapted eigensolver [[58]](../../references.md#r58)[[60]](../../references.md#r60) — odd electron counts only, ~1.9× less CPU from three averaged Kramers pairs up (⚠ measurably *slower* at two), refuses non-Kramers-paired integrals, and does **not** raise the memory ceiling |
+| `kramers` | `"general"` | `"restricted"`: the time-reversal-adapted eigensolver [[58]](../../references.md#r58)[[60]](../../references.md#r60) — odd electron counts only, ~1.9× less CPU from three averaged Kramers pairs up (⚠ measurably *slower* at two), needs an even `n_states`, refuses non-Kramers-paired integrals, and does **not** raise the memory ceiling |
 | `enforce_kramers` | `True` | check (never assume) the time-reversal symmetry of the active integrals at every solve |
 | `degeneracy_tol` | `1e-6` | the degenerate-block grouping tolerance the averaging gate uses |
-| `on_split` | `"raise"` | what a count that splits a degenerate block does |
+| `on_split` | `"raise"` | what a count that splits a Kramers pair (odd electron counts) does: `"raise"` refuses, `"warn"` proceeds with a warning |
 | `warm_start` | `True` | reuse the previous macro-iteration's vectors |
 
 The conventional-CI active-space ceiling is a **memory** bound on the determinant count
@@ -111,18 +113,18 @@ cas.window_initial    # the resolution at the STARTING orbitals — where the fi
 cas.rounds            # one entry per resolve-optimize-re-resolve round
 ```
 
-`kuiva.EnergyWindow(cutoff, unit="cm^-1", *, manifold_gap=50.0, gap_unit=None, initial=None,
-max_states=64, max_rounds=4)` is the third form of `n_states`: average over every state
-within `cutoff` of the lowest, extended to the top of any manifold the cutoff falls inside.
-It is the one non-stage name re-exported at the top level, because it is typed in the input
-of every windowed calculation. `unit` accepts `"cm^-1"`, `"eV"`, `"meV"`, `"K"`, `"Eh"`,
-`"kJ/mol"`, `"kcal/mol"` and the usual spellings of each; `gap_unit` defaults to `unit`.
+`kuiva.EnergyWindow(cutoff, unit="cm^-1", *, manifold_gap=50.0, gap_unit=None, initial=None, max_states=64, max_rounds=4)`
+is the third form of `n_states`: average over every state within `cutoff` of the lowest,
+extended to the top of any manifold the cutoff falls inside. It is re-exported at the top level
+because it is typed in the input of every windowed calculation. `unit` accepts `"cm^-1"`,
+`"eV"`, `"meV"`, `"K"`, `"Eh"`, `"kJ/mol"`, `"kcal/mol"` and the usual spellings of each;
+`gap_unit` defaults to `unit`.
 
 | option | default | meaning |
 |---|---|---|
 | `cutoff`, `unit` | — , `"cm^-1"` | the window above the lowest state |
 | `manifold_gap`, `gap_unit` | `50.0`, `= unit` | consecutive gaps narrower than this chain into one manifold, which is taken whole. The same number that makes a boundary unambiguous, so a resolved cut is clean by construction |
-| `initial` | `None` | the ladder's first rung, overriding every estimate |
+| `initial` | `None` | the ladder's first rung, overriding every estimate (a space small enough to diagonalize outright, 250 determinants, is solved whole instead) |
 | `max_states` | `64` | the cap. ⚠ Chaining to it is **refused, never rounded** |
 | `max_rounds` | `4` | rounds allowed before the verdict is reported as ambiguous |
 
@@ -138,21 +140,21 @@ The rule, the ladder, the dead band and the ambiguous-window report are in
 
 `restart=` resumes a *running* optimization: the file's system fingerprint must match, the
 active space may be omitted (it comes from the file) but a restated one that disagrees is
-refused, and ⚠ **a different `n_states`/`weights` is refused** — a different state average
-is a different calculation, not a different chart of this one. Starting a *new* average from
-converged orbitals is `api.casscf(reference, coeff=..., active=...)` (the stage takes its
-orbitals from its upstream and has no `coeff=`), not `restart=`. A run whose count came from a window is
-checked the same way: the file records the resolved count **and** the cutoff, the restart
-takes the count from the file — the interrupted calculation ran at one count — and what is
-compared is the window.
+refused, and ⚠ **a different `n_states`/`weights` is refused** — including one merely left out,
+which means `n_states=1`, so restate both — because a different state average is a different
+calculation, not a different chart of this one. Starting a *new* average from converged orbitals
+is `api.casscf(reference, coeff=..., active=...)` (the stage takes its orbitals from its
+upstream and has no `coeff=`), not `restart=`. A run whose count came from a window is checked
+the same way: the file records the resolved count **and** the cutoff, the restart takes the
+count from the file — the interrupted calculation ran at one count — and what is compared is the
+window.
 
-`CASSCF.from_checkpoint(path, reference, *, n_states=None, weights=None, solver_options=None,
-boundary_check=None, require_converged=True)` materializes a **finished** run — no
-macro-iterations; the states are re-solved at the stored orbitals, seeded by the stored CI
-vectors; `n_states`/`weights` default **from** the file (an `EnergyWindow` is refused here:
-a materialization configures nothing and resolves nothing — the count comes from the file and
-the window rides along as provenance). The result is an ordinary `CASSCF`,
-so every downstream stage takes it unchanged. ⚠ Only the converged-orbital boundary
+`CASSCF.from_checkpoint(path, reference, *, n_states=None, weights=None, solver_options=None, boundary_check=None, require_converged=True, report=True, classify=True)`
+materializes a **finished** run — no macro-iterations; the states are re-solved at the stored
+orbitals, seeded by the stored CI vectors; `n_states`/`weights` default **from** the file (an
+`EnergyWindow` is refused here: a materialization configures nothing and resolves nothing — the
+count comes from the file and the window rides along as provenance). The result is an ordinary
+`CASSCF`, so every downstream stage takes it unchanged. ⚠ Only the converged-orbital boundary
 diagnostic comes back — the starting-orbital one belongs to the run that wrote the file.
 Details: [clusters](../../guide/clusters.md#restarting).
 

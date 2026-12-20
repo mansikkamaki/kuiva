@@ -133,14 +133,15 @@ a plausible wrong answer out of this program.
 
 Everything the run prints goes through one output grammar, so the output file reads like a
 conventional quantum-chemistry output: a banner (version, threads, BLAS verdict, kernel
-backend), sections per stage, label/value blocks and fixed-width iteration tables, ASCII
-only. `WARNING` and `ERROR` lines are prefixed `*** WARNING [subsystem]` — they deliberately
-break the visual flow and are greppable; read every one. Verbosity is per subsystem
-(`set_verbosity("DEBUG")` for per-micro-iteration detail).
+backend), sections per stage, label/value blocks and fixed-width iteration tables, ASCII only.
+`WARNING` and `ERROR` lines are prefixed `*** WARNING [subsystem]` — they deliberately break the
+visual flow and are greppable; read every one. Verbosity is adjustable (`set_verbosity("DEBUG")`
+for per-micro-iteration detail).
 
 Things worth looking at in this run:
 
-- the SCF block: convergence, and the `<S^2>` of the ROHF reference;
+- the SCF block: convergence, the internal-stability verdict, and the `<S^2>` of the ROHF
+  reference;
 - the CASSCF iteration table: energy, gradient norm, and the boundary-gap lines at the start
   and at convergence;
 - `cas.summary()` and `cas.energies` — the two states are a Kramers doublet, degenerate to

@@ -37,11 +37,11 @@ against the reference's spectrum, which is not theirs.
 ## Selection by orbital character
 
 The reference form: project each guess orbital's Löwdin reduced populations
-[[44]](../references.md#r44) onto a stated `(atom, l)` character and take the **lowest**
-pairs clearing a threshold. It takes `(atom, l)` and ⚠ **refuses a principal quantum
-number**, because the integral library's principal-quantum AO labels count shells *within
-the basis* — a live instance of the contraction-type trap, and not the same thing as the
-physical shell. Two extensions keep the statement reproducible from what it prints:
+[[44]](../references.md#r44) onto a stated `(atom, l)` character and take the **lowest** pairs
+clearing a threshold (0.35 by default). It takes `(atom, l)` and ⚠ **refuses a principal quantum
+number**, because the integral library's principal-quantum AO labels count shells *within the
+basis* — a live instance of the contraction-type trap, and not the same thing as the physical
+shell. Two extensions keep the statement reproducible from what it prints:
 
 - an **ordinal window** (`skip_pairs`) names a second shell of the same $`l`$ — "skip the
   first six p pairs, take the next" — an ordinal within a stated
@@ -95,15 +95,16 @@ symmetry labels: they belong to the guess spinors and AVAS has rotated them
 ([symmetry](symmetry.md)).
 
 ⚠ **Several shells are one projection onto their union, never two projections in turn.**
-`shells=[(atom, l), ...]` projects onto the span of every listed reference shell at once — a
-Ti 3d and a Ce 4f, or a 4f and its 5d. Two AVAS calls in sequence are not the same thing: the
-second rotates inside the occupation groups, where the pairs the first call selected lie
-outside its projector and are degenerate at zero projection, so it returns an arbitrary basis
-of them and loses part of the first selection — measured on water, by a different amount on
-two identical runs. The union is one projector with one eigenvalue problem per occupation
-group, so its selection does not depend on the order the shells are listed in. Which shell a
-selected pair belongs to is then read off its projection onto each shell *alone*, in the
-rotated orbitals — a comparison, never a second rotation.
+`shells=[(atom, l), ...]` projects onto the span of every listed reference shell at once — a Ti
+3d and a Ce 4f, or a 4f and its 5d. Two AVAS calls in sequence are not the same thing: the
+second rotates inside the occupation groups, where the pairs the first call selected lie outside
+its projector and are degenerate at zero projection, so it returns an arbitrary basis of them
+and loses part of the first selection — measured on water, by a different amount on two
+identical runs. The union is one projector with one eigenvalue problem per occupation group, so
+its selection does not depend on the order the shells are listed in. Which shell a selected pair
+belongs to is then read off its projection onto each shell *alone*, in the rotated orbitals — a
+comparison. Only inside a block the union leaves degenerate are the pairs rotated once more, to
+separate the shells.
 
 ## The cheap-CI pre-optimization
 

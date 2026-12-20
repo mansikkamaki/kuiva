@@ -44,18 +44,18 @@ Three built-in decisions:
   For the time-**even** $`r`$ the same sum is real and generally large (a pair contributes
   *twice* its expectation value), computed and used with the warning off.
 - ⚠ **No picture change is applied to $`\mathbf L`$, $`\mathbf S`$ or $`r`$ by default** — the
-  bare non-relativistic AO operators used unchanged in the two-component basis, which
-  matches OpenMolcas RASSI and keeps cross-code comparison like-for-like. The
-  approximation is *measured*: 1e-4 to 1e-3 relative on free-ion g factors over Z = 5–81,
-  ~2e-4 on a 3d complex, splitting no degeneracy — an order of magnitude below the
-  validation band, which is why the default stands. `property_picture_change=True` applies
-  the correction [[27]](../references.md#r27) to **both** operators (there is deliberately
-  no way to correct one and not the other); ⚠ the picture-changed magnetic operator does
-  not separate into an $`L`$ part and an $`S`$ part — the four-component magnetic interaction
-  is the odd operator $`c\,\boldsymbol\alpha\cdot\mathbf A`$, so the whole of $`L + 2S`$
-  transforms and the $`g_e - 2`$ anomaly is a separate term — and a consumer takes it as one
-  operator. The electric operator is *even*, so its four-component blocks are the mirror
-  image of the magnetic one's, through the same $`X`$ and $`R`$.
+  bare non-relativistic AO operators used unchanged in the two-component basis, which matches
+  OpenMolcas RASSI and keeps cross-code comparison like-for-like. The approximation is
+  *measured*: 1e-4 to 3e-3 relative on free-ion g factors over Z = 5–81 (largest on Yb³⁺), ~2e-4
+  on a 3d complex, splitting no degeneracy — an order of magnitude below the validation band,
+  which is why the default stands. `property_picture_change=True` applies the correction
+  [[27]](../references.md#r27) to **both** operators (there is deliberately no way to correct
+  one and not the other); ⚠ the picture-changed magnetic operator does not separate into an
+  $`L`$ part and an $`S`$ part — the four-component magnetic interaction is the odd operator
+  $`c\,\boldsymbol\alpha\cdot\mathbf A`$, so the whole of $`L + 2S`$ transforms and the
+  $`g_e - 2`$ anomaly is a separate term — and a consumer takes it as one operator. The electric
+  operator is *even*, so its four-component blocks are the mirror image of the magnetic one's,
+  through the same $`X`$ and $`R`$.
 
 ## Phase-invariant analysis
 
@@ -82,39 +82,39 @@ invariant under any unitary on the block. $`M`$ is the block analogue of the g t
 Both are one formula with $`J = (d-1)/2`$ — a Kramers doublet *is* the $`J = 1/2`$ case — which
 gives every free-ion system an **analytic** target (the Landé factor
 [[181]](../references.md#r181)) that no program's conventions can touch: the most valuable
-checks in the suite. The principal axes come with the g values; ⚠ an axis is a *line*, and
-a direction at all only where its g value is non-degenerate. $`|{\det g}|`$ follows from $`M`$;
+checks in the suite. The principal axes come with the g values; ⚠ an axis is a *line*, and a
+direction at all only where its g value is non-degenerate. $`|{\det g}|`$ follows from $`M`$;
 its **sign** comes from the third-order invariant
-$`2i\,\mathrm{Tr}(\mu_x[\mu_y,\mu_z])/\mu_B^3`$ — defined for a Kramers doublet only,
-reported `?` anywhere else. The electric analogues are
-$`\mathrm{Tr}_b(d_i d_j)`$ and the block-to-block **line strength**
+$`2i\,\mathrm{Tr}(\mu_x[\mu_y,\mu_z])/\mu_B^3`$ — defined for a Kramers doublet only, reported
+`?` anywhere else, and also for a doublet so axial that the determinant is numerically zero. The
+electric analogues are $`\mathrm{Tr}_b(d_i d_j)`$ and the block-to-block **line strength**
 $`S_{AB} = \sum_k \sum_{I\in A, J\in B} |d_k[I,J]|^2`$ — the only phase-invariant statement
 about a transition; ⚠ a line strength is not an oscillator strength or a rate.
 
-**Non-Kramers ions.** An integer-spin ion has no Kramers protection: its ground "doublet"
-is two singlets split by a tunnelling gap $`\Delta`$, each arriving as a block of one state —
-which carries **no** first-order moment, so it reports `nan`, never 0 ("not defined" and
-"measured zero" must not print the same). Grouping the pair is an explicit request; for a
-grouped pair the effective-spin description [[182]](../references.md#r182)
-[[180]](../references.md#r180) carries $`g_z`$ and $`\Delta`$ with transverse components
-vanishing **identically** — and the transverse residual is the check that can fail: a value
-comparable to $`g_z`$ says the two states were not one doublet
+**Non-Kramers ions.** An integer-spin ion has no Kramers protection: its ground "doublet" is two
+singlets split by a tunnelling gap $`\Delta`$, each arriving as a block of one state when
+$`\Delta`$ exceeds the degeneracy tolerance (1 cm⁻¹ by default) — which carries **no**
+first-order moment, so it reports `nan`, never 0 ("not defined" and "measured zero" must not
+print the same). Grouping the pair is an explicit request; for a grouped pair the effective-spin
+description [[182]](../references.md#r182) [[180]](../references.md#r180) carries $`g_z`$ and
+$`\Delta`$ with transverse components vanishing **identically** — and the transverse residual is
+the check that can fail: a value comparable to $`g_z`$ says the two states were not one doublet
 ([workflows](../guide/workflows.md#non-kramers-ions-when-the-ground-doublet-is-two-singlets)).
 
 ## The spin analysis and the term-assignment offer
 
 $`\langle S^2 \rangle`$ is computed per state as
 $`\langle S^2 \rangle = \sum_k \| S_k |I\rangle \|^2`$ — each $`S_k`$ is one-body, so no 2-RDM
-is needed [[46]](../references.md#r46) — with the operator split by orbital space: the
-active part, the inactive trace, and three cross-space families whose squares add by
+is needed on a CI reference [[46]](../references.md#r46) — with the operator split by orbital
+space: the active part, the inactive trace, and three cross-space families whose squares add by
 orthogonality. ⚠ **The out-of-space contributions are computed and included, never assumed
-away** — they vanish identically for Kramers-paired spin-separable spaces, which is exactly
-the assumption worth measuring (dropping them on a constructed non-separable case loses 93%
-of the value) — and what is *reported* beside the value is their share. Reported **per
-degenerate block, never per state**. With coupling off, the block value is $`S(S{+}1)`$
-exactly and $`2S{+}1`$ reads straight off; with coupling on, $`S`$ is not conserved and the
-same number is a **purity** reading — do not expect an integral multiplicity, and read the
-excess against the printed leakage, not against an integer.
+away** — they vanish identically for Kramers-paired spin-separable spaces, which is exactly the
+assumption worth measuring (dropping them on a constructed non-separable case loses 93% of the
+value) — and what is *reported* beside the value is their share. Reported **per degenerate
+block, never per state**. With coupling off, the block value is $`S(S{+}1)`$ exactly and
+$`2S{+}1`$ reads straight off; with coupling on, $`S`$ is not conserved and the same number is a
+**purity** reading — do not expect an integral multiplicity, and read the excess against the
+printed leakage, not against an integer.
 
 The assignment is an **inference and prints as one** — its own report, evidence and fit
 residual beside every label, never a column of the state table, never in a stored file.

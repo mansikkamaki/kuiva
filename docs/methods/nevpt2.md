@@ -27,17 +27,17 @@ Dyall's [[145]](../references.md#r145), in the spinor basis:
 ```
 
 with $`i`$ inactive, $`a`$ virtual, $`t\ldots w`$ active. $`\hat H_{\mathrm{act}}`$ is the
-**exact** active-space Hamiltonian — the full two-component one, complex, spin–orbit
-coupling and the mean-field screening already inside $`f^I`$ (any Hermitian operator is a
-legal $`\hat H_0`$, so the mean field inside it is a choice of partitioning, not a double
-counting; no reported total contains the mean-field double-counting term either way,
+**exact** active-space Hamiltonian — the full two-component one, complex, spin–orbit coupling
+and the mean-field screening already inside $`f^I`$ (any Hermitian operator is a legal
+$`\hat H_0`$, so the mean field inside it is a choice of partitioning, not a double counting;
+the mean-field double-counting term, which has to be subtracted before comparing with a
+four-component total, sits in the reference energy,
 [soc](soc.md#x2camf-the-two-electron-picture-change)). $`C`$ is fixed by
 $`\hat H_D|\Psi_0\rangle = E_0|\Psi_0\rangle`$, making every denominator an energy difference
-from the reference. The $`\varepsilon`$ are eigenvalues of the state-averaged generalized
-Fock over the inactive and virtual blocks (pseudo-canonicalization); ⚠ **the active block
-is never rotated** — the CI vectors are expressed in the active basis as converged, and the
-active Hamiltonian, core energy and CI eigenvalues are asserted invariant under the
-canonicalization.
+from the reference. The $`\varepsilon`$ are eigenvalues of the state-averaged generalized Fock
+over the inactive and virtual blocks (pseudo-canonicalization); ⚠ **the active block is never
+rotated** — the CI vectors are expressed in the active basis as converged, and the active
+Hamiltonian, core energy and CI eigenvalues are asserted invariant under the canonicalization.
 
 ⚠ **The Fock is built from the block-equalized state-averaged density, by default and for
 production always.** A single state's density is not time-reversal even, so a
@@ -84,15 +84,15 @@ D_G = \sum_{l \in G} N_l\, \Delta E_l, \qquad
 E^{(G)}_2 = -\,\frac{N_G^2}{D_G} .
 ```
 
-Lumping restores exact invariance as a theorem. On a real system it is a no-op for every
-class whose degeneracy comes from a symmetry the integrals share — which is why the rule is
-easy to miss — and load-bearing for the one class whose same-spin and spin-flip perturbers
-are not related by any symmetry. ⚠ **In the scalar limit the implementation reproduces the
-published spin-free SC-NEVPT2 class by class** (measured to 1e-14 relative against PySCF on
-every class), even though Kuiva's grouping is the coarser partition wherever two spatial
-orbitals are symmetry-degenerate; with spin–orbit coupling on, the groups are Kramers pairs
-— the same rule with the only symmetry that survives. Every other threshold in the module
-drops whole degenerate groups too.
+Lumping restores exact invariance as a theorem. On a real system it is a no-op for every class
+whose degeneracy comes from a symmetry the integrals share — which is why the rule is easy to
+miss — and load-bearing for the one class whose same-spin and spin-flip perturbers are not
+related by any symmetry. ⚠ **In the scalar limit the implementation reproduces the published
+spin-free SC-NEVPT2 class by class** (measured to 1e-14 relative against PySCF on every class),
+even though Kuiva's grouping is the coarser partition wherever two spatial orbitals are
+symmetry-degenerate; with spin–orbit coupling on, the groups are Kramers pairs — the same rule
+with the only symmetry that survives. The norm cutoff drops whole degenerate groups too, and a
+frozen-core or deleted-virtual threshold that would cut one is refused.
 
 ## Degenerate manifolds: reporting, not repair
 
@@ -108,16 +108,29 @@ the per-state energies, member spread visible, never instead of them.
 ## What is never stored, and the intruder handling
 
 No 3- or 4-RDM is ever formed: the stored 4-RDM is $`n_{\mathrm{act}}^8`$ (impossible at
-multi-site sizes), cumulant approximations are rejected as known intruder generators, and —
-one step past the matrix-free precedents [[147]](../references.md#r147) — the integrals are
-contracted into **one perturber vector per external label**, so no rank-3 or rank-4 object
-exists at all.
+multi-site sizes), cumulant approximations are rejected as known intruder generators, and — one
+step past the matrix-free precedents [[147]](../references.md#r147) — where the published
+equations need a 3-RDM the denominators are Gram matrices of explicit vectors
+$`\hat O\,|\Psi_0\rangle`$ with $`\hat H_{\mathrm{act}} - E_0`$ between them, and where they
+need a contracted 4-RDM (the two primed single-external classes) the integrals are contracted
+into **one perturber vector per external label** first.
 
 Intruder states are handled by real [[148]](../references.md#r148) and imaginary
-[[149]](../references.md#r149) level shifts, **parameter-free by default**, warning when
-applied; the per-class smallest denominator is printed and warned on (below 0.1 Eh:
-leaning; below 1e-6 Eh or negative: divergent or sign-wrong). A shift bounds the damage —
-the fix is the reference. Frozen core and deleted virtuals are off by default and stated as
+[[149]](../references.md#r149) level shifts, **off by default**, warning when applied. With
+$`\Delta E_G = D_G/N_G`$ and the shift $`\sigma`$ (`shift=`, in Eh):
+
+```math
+E^{(G)}_2 = -\frac{N_G}{\Delta E_G + \mathrm{sgn}(\Delta E_G)\,\sigma} \quad\text{(real)},
+\qquad
+E^{(G)}_2 = -\frac{N_G\,\Delta E_G}{\Delta E_G^2 + \sigma^2} \quad\text{(imaginary)} .
+```
+
+The sign factor is a departure from a plain additive shift: it moves a denominator away from
+zero on whichever side it lies. ⚠ The shifted energy is reported as it is — no correction back
+to the unshifted expression is applied, so a shifted and an unshifted $`E_2`$ may not be mixed
+in one comparison. The per-class smallest denominator is printed and warned on (below 0.1 Eh:
+leaning; below 1e-6 Eh or negative: divergent or sign-wrong). A shift bounds the damage — the
+fix is the reference. Frozen core and deleted virtuals are off by default and stated as
 **orbital energies** on the pseudo-canonical spectrum, never as counts.
 
 ## Not implemented, on a measurement

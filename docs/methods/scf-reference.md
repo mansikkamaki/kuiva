@@ -30,15 +30,17 @@ everything downstream:
   as a different basis.
 - ⚠ **An unrestricted spinor set is orthonormal but *not* Kramers paired**: spinors $`2p`$ and
   $`2p+1`$ are then the $`p`$-th α and $`p`$-th β orbital, which need not describe the same
-  spatial function. An active space on a UHF reference therefore may not be chosen as a
-  contiguous spinor range — select by orbital character per spin set.
+  spatial function. An active space on a UHF reference therefore should not be chosen as a
+  contiguous spinor range (Kuiva warns, and does not refuse) — select by orbital character per
+  spin set.
 
 ## Broken symmetry: the antiferromagnetic starting density
 
 ⚠ **A UHF started from a closed-shell density stays closed-shell**: the symmetric point is a
-stationary point of the energy, so nothing in the iteration pushes off it — you ask for UHF
-on a coupled pair of metals, get the restricted answer, and nothing in the output says so.
-The polarization must be put in by the starting density. Kuiva implements the
+stationary point of the energy, so nothing in the iteration pushes off it — you ask for UHF on a
+coupled pair of metals, get the restricted answer, and the only sign of it is the default
+stability check [[216]](../references.md#r216), which warns when that symmetric solution is a
+saddle point. The polarization must be put in by the starting density. Kuiva implements the
 broken-symmetry construction of Noodleman
 [[196]](../references.md#r196)[[197]](../references.md#r197), in the practical form:
 

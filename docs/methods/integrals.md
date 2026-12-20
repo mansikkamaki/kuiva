@@ -35,14 +35,15 @@ restarts and run-to-run comparisons do not inherit LAPACK's unguaranteed sign co
 ### The degenerate-group rule
 
 ⚠ **A basis that drops directions drops whole degenerate groups, and a group straddling the
-threshold is dropped whole rather than kept whole** — a retained direction below the
-threshold amplifies noise by $`s^{-1/2}`$, and a cut *through* an exact degeneracy breaks it
-by the truncation threshold. One implementation of this rule (a shared grouping-and-cutting
-utility) serves the working basis and the four-component metric projection; the same
-discipline recurs, in its own terms, in the Cholesky pivoting below, the state-averaging
-gate ([casscf](casscf.md)) and the NEVPT2 contraction ([nevpt2](nevpt2.md)). Inside an exactly degenerate block the eigenvectors
-remain defined only up to a rotation — no convention can fix that, and nothing downstream
-may depend on it.
+threshold is dropped whole rather than kept whole** — a retained direction below the threshold
+amplifies noise by $`s^{-1/2}`$, and a cut *through* an exact degeneracy breaks it by the
+truncation threshold. One implementation of this rule (a shared grouping-and-cutting utility)
+serves the working basis and the four-component metric projection, and its grouping decides
+whether an active-space selection splits a degenerate group (which is refused); the same
+discipline recurs, in its own terms, in the Cholesky pivoting below, the state-averaging gate
+([casscf](casscf.md)) and the NEVPT2 contraction ([nevpt2](nevpt2.md)). Inside an exactly
+degenerate block the eigenvectors remain defined only up to a rotation — no convention can fix
+that, and nothing downstream may depend on it.
 
 ## The three-index factorization
 
@@ -121,10 +122,13 @@ transformation of the same AO dimension — not the sixteen times a naive $`2n_{
 "AO-spinor" treatment would cost — and the resulting integrals have **4-fold permutational
 symmetry only** ([notation](../notation.md#second-quantization-and-determinants)).
 
-⚠ **No path transforms the square $`B^P_{pq}`$ over all orbitals.** The optimizer holds
-$`B^P_{p,\mathrm{active}}`$ (one active index — a fraction of the array), the perturbation
-one block per space pattern, and the memory pre-flight plans those blocks: a budget that
-refused on an array nobody allocates would teach the user to raise the limit blindly.
+⚠ **No path *needs* the square $`B^P_{pq}`$ over all orbitals.** The optimizer holds
+$`B^P_{p,\mathrm{active}}`$ (one active index — a fraction of the array), the perturbation one
+block per space pattern, and the memory pre-flight plans those blocks: a budget that refused on
+an array nobody allocates would teach the user to raise the limit blindly. One step uses it
+where it is cheap: the second-order orbital Hessian holds the square for the span of a
+macro-iteration if it fits the transient memory budget, and otherwise takes the blocked route,
+which agrees to roundoff.
 
 ## Carrying orbitals between basis sets
 

@@ -84,13 +84,15 @@ already owns — one kernel contract to get right instead of three, and no secon
 $`\sum_r \Gamma_{pqrr} = (N-1)\gamma_{pq}`$ and the energy-closure check against the Davidson
 eigenvalue.
 
-**State averaging is imposed where the RDMs are built**, because nothing downstream can
-recover it: weights are equalized inside every degenerate block (inside a manifold the
-individual roots are defined only up to a rotation, so unequal weights would make the
-converged orbitals depend on the eigensolver's arbitrary choice), and a state count that
-splits a block is refused — rigorously for odd electron counts, where Kramers' theorem
-[[55]](../references.md#r55) makes it a theorem; empirically for even ones
-([casscf](casscf.md#the-state-average) carries the diagnostics this cannot cover).
+**State averaging is imposed where the RDMs are built**, because nothing downstream can recover
+it: weights are equalized inside every degenerate block (inside a manifold the individual roots
+are defined only up to a rotation, so unequal weights would make the converged orbitals depend
+on the eigensolver's arbitrary choice), and at an odd electron count a state count that splits a
+Kramers pair is refused, which Kramers' theorem
+[[55]](../references.md#r55)[[228]](../references.md#r228) makes rigorous. ⚠ At an even count
+there is no such theorem and nothing is refused here: a block cut by the last requested root is
+invisible without solving one more ([casscf](casscf.md#the-state-average) carries the
+diagnostics that look for it).
 
 ## The eigensolver
 
@@ -110,33 +112,34 @@ energy is exact to 1e-14 while the 1-RDM error (3e-8) sits at the optimizer's gr
 tolerance; the default 1e-8 costs ~25% more applications of $`\hat H`$ and buys two and a
 half orders of RDM accuracy.
 
-⚠ **"Converged" is not "lowest", and the guess decides which.** A Krylov method never
-leaves the invariant subspaces its starting vectors lie in; wherever a conserved operator
-is diagonal in the determinant basis (spin-free runs, symmetry sectors), a biased
-lowest-diagonal guess can miss whole sectors, and the solver then converges every residual
-and returns states that are *not* the lowest — in fewer iterations. Generic vectors are
-prepended to every cold start, making that failure structurally unavailable; a spectrum
-that changes qualitatively with the root count is this effect, not physics
-([workflows](../guide/workflows.md#turning-spin-orbit-coupling-off)). With symmetry labels
-on, each sector is solved on its own — the structural form of the same fix
-([symmetry](symmetry.md)).
+⚠ **"Converged" is not "lowest", and the guess decides which.** A Krylov method never leaves the
+invariant subspaces its starting vectors lie in; wherever a conserved operator is diagonal in
+the determinant basis (spin-free runs, symmetry sectors), a biased lowest-diagonal guess can
+miss whole sectors, and the solver then converges every residual and returns states that are
+*not* the lowest — in fewer iterations. Generic vectors are prepended to every cold start,
+making that failure structurally unavailable; a spectrum that changes qualitatively with the
+root count is this effect, not physics
+([workflows](../guide/workflows.md#turning-spin-orbit-coupling-off)). With a per-irrep request
+(`n_states={irrep: n}`), each requested sector is solved on its own — the structural form of the
+same fix ([symmetry](symmetry.md)).
 
 ## The Kramers-restricted mode
 
 The default path is **general complex (Kramers-unrestricted), forever**: Kramers degeneracy
-emerges numerically there, in the 1e-8…1e-6 Eh band reserved for genuine numerical
-splittings, and every committed reference is one of its results.
-`solver_options=dict(kramers="restricted")` selects the time-reversal-adapted mode
-[[58]](../references.md#r58)[[59]](../references.md#r59): the *eigensolver's* expansion
-subspace is kept closed under $`\hat T`$, so one stored direction spans a whole Kramers pair
-— the quaternionic structure of the subspace problem [[60]](../references.md#r60) halving
-the work. Kept **for the factor of two, not for the degeneracy**: measured 1.8–1.9× less
-CPU from three averaged Kramers pairs up, and ~8% *slower* at two pairs.
+emerges numerically there — measured at 1e-15…1e-13 Eh on Kramers-paired orbitals, far below the
+1e-6 Eh tolerance that groups a degenerate block — and every committed reference is one of its
+results. `solver_options=dict(kramers="restricted")` selects the time-reversal-adapted mode
+[[58]](../references.md#r58)[[59]](../references.md#r59): the *eigensolver's* expansion subspace
+is kept closed under $`\hat T`$, so one stored direction spans a whole Kramers pair — the
+quaternionic structure of the subspace problem [[60]](../references.md#r60) halving the work.
+Kept **for the factor of two, not for the degeneracy**: measured 1.8–1.9× less CPU from three
+averaged Kramers pairs up, and ~8% *slower* at two pairs.
 
-The restriction lives in the eigensolver only — the sigma vector, the excitation map and
-every kernel are untouched, so the memory ceiling does not move — the states come back
-**pair-expanded in the general convention**, so nothing downstream learns anything new, and
-it requires time-reversal-symmetric active integrals, a property of the *orbitals* that is
-**checked at every solve, never assumed**. Odd electron counts only: for even $`N`$,
-$`\hat T^2 = +1`$ makes the Hamiltonian real rather than the subspace halvable — a different
-theorem, and a recorded descope rather than an omission.
+The restriction lives in the eigensolver only — the sigma vector, the excitation map and every
+kernel are untouched, so the memory ceiling does not move — the states come back **pair-expanded
+in the general convention**, so nothing downstream learns anything new, and it requires
+time-reversal-symmetric active integrals, a property of the *orbitals* that is **checked at
+every solve, never assumed**. `n_states` must be even, a pair being the unit of work, and a
+per-irrep request brings the conjugate irrep's partners with it. Odd electron counts only: for
+even $`N`$, $`\hat T^2 = +1`$ makes the Hamiltonian real rather than the subspace halvable — a
+different theorem, and a recorded descope rather than an omission.

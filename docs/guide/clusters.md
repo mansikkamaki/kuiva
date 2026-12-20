@@ -21,6 +21,7 @@ plumbing.
 #SBATCH --signal=B:USR1@600            # only if the script uses signals=, see below
 
 export KUIVA_NUM_THREADS=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK      # PySCF's SCF and atomic solves follow this one
 export KUIVA_MEMORY_GB=48              # leave headroom under --mem: the OS, PySCF's own
                                        # allocation, and everything Kuiva marks `external`
 export KUIVA_SCRATCH=$LOCAL_SCRATCH    # a real disk, never a RAM-backed tmpfs
@@ -60,36 +61,37 @@ Two things about the order of those lines come first; the rest are about their c
 cas = kuiva.CASSCF(ref, checkpoint="run.h5", **space).run()
 ```
 
-Checkpoints are schema-versioned HDF5 [[3]](../references.md#r3), written every
-macro-iteration under an adaptive budget, with the converged one always written. They hold
-the orbitals and orbital partition, the 1-RDM, the state energies, the run metadata, the
-state average, and a fingerprint of the *system* — molecule, basis, nuclear model,
+Checkpoints are schema-versioned HDF5 [[3]](../references.md#r3), written every macro-iteration
+under an adaptive budget, with the converged one exempt from the cadence rules (only the size
+budget, 2 GB by default, can stop it, and a run that hits it warns that nothing was written).
+They hold the orbitals and orbital partition, the 1-RDM, the state energies, the run metadata,
+the state average, and a fingerprint of the *system* — molecule, basis, nuclear model,
 Hamiltonian axes, gauge origin — which a restart against the wrong file is **refused** on:
-orbitals are an orthonormal set the optimizer will happily re-optimize from whatever they
-came from, so without the fingerprint a restart on the wrong file converges to a plausible
-number.
+orbitals are an orthonormal set the optimizer will happily re-optimize from whatever they came
+from, so without the fingerprint a restart on the wrong file converges to a plausible number.
 
 Four-index integrals are never stored, nor are transition densities: a restart regenerates
 them, which is cheap because the expensive atomic solves have their own persistent cache.
 
-**The adaptive budget** (`checkpoint_budget_gb`, `checkpoint_min_interval_seconds`,
-`checkpoint_cost_fraction` — in `defaults.conf` or per stage via `checkpoint_options=`)
-estimates each write's size and time and skips or thins a write that would cost more than
-~5% of the compute elapsed since the last one. Thinning gives up the large optional pieces
-⚠ **in order of what it costs to get them back, not what they cost to store**: first the
-2-RDM (one contraction away from the CI vectors that are still there), then the CI vectors
-(one CI solve at the stored orbitals — a Davidson warm start worth an order of magnitude on
-the next solve), and last the quasi-Newton curvature, which is not regenerable at all, only
-discardable at the price of a few extra macro-iterations. ⚠ A **converged** checkpoint
-inverts that and stores no curvature: nothing resumes a converged run, and on a large basis
-the curvature is most of the file — while the CI vectors are what makes
-`from_checkpoint` (below) cheap.
+**The adaptive budget** [[219]](../references.md#r219)[[220]](../references.md#r220)
+(`checkpoint_budget_gb`, `checkpoint_min_interval_seconds`, `checkpoint_cost_fraction` in
+`defaults.conf`; `budget_gb`, `min_interval`, `cost_fraction` per stage via
+`checkpoint_options=`) estimates each write's size and time and skips or thins a write that
+would cost more than ~5% of the compute elapsed since the last one. Thinning gives up the large
+optional pieces ⚠ **in order of what it costs to get them back, not what they cost to store**:
+first the 2-RDM (one contraction away from the CI vectors that are still there), then the CI
+vectors (one CI solve at the stored orbitals — a Davidson warm start worth an order of magnitude
+on the next solve), and last the quasi-Newton curvature, which is not regenerable at all, only
+discardable at the price of a few extra macro-iterations. ⚠ A **converged** checkpoint inverts
+that and stores no curvature: nothing resumes a converged run, and on a large basis the
+curvature is most of the file — while the CI vectors are what makes `from_checkpoint` (below)
+cheap.
 
-⚠ **Failure semantics are the opposite of a cache's, on purpose.** A checkpoint *write*
-failure is a warning and the run continues; a *read* failure on an explicitly requested
-restart is an error that propagates, because silently starting over wastes exactly the hours
-the file existed to protect. A schema-version mismatch hard-refuses; a changed code
-fingerprint only warns.
+⚠ **Failure semantics are the opposite of a cache's, on purpose.** A checkpoint *write* failure
+is a warning and the run continues; a *read* failure on an explicitly requested restart is an
+error that propagates, because silently starting over wastes exactly the hours the file existed
+to protect. A schema-version mismatch hard-refuses; a changed code fingerprint only warns, as
+does a file written under a different kernel backend.
 
 ## Stopping before the queue does: `deadline=`
 
@@ -207,14 +209,16 @@ Two different things restore a calculation from its file, and they default diffe
 because they answer different questions:
 
 **`restart=` resumes a *running* optimization.** The caller restates the calculation and the
-file *checks* it: the system fingerprint must match, the active space must agree, and
-⚠ **a restart that changes the state average is refused** — `n_states` and `weights` are
-recorded in the checkpoint, and a different average is a different *calculation* (the energy
-functional itself changes), not a different chart of this one. Continuing from converged
-orbitals into a **new** state average is a real thing to want, and it is the `coeff=` of
-`kuiva.interface.api.casscf` (the stage takes its orbitals from upstream), not `restart=`. `max_iter` counts **total** macro-iterations across the restart, so an
-interrupted-and-restarted run costs what an uninterrupted one would. (A checkpoint written
-before the average was recorded cannot be checked, and says so rather than passing quietly.)
+file *checks* it (`n_states` included: left out, it means 1, not the file's value): the system
+fingerprint must match, the active space must agree, and ⚠ **a restart that changes the state
+average is refused** — `n_states` and `weights` are recorded in the checkpoint, and a different
+average is a different *calculation* (the energy functional itself changes), not a different
+chart of this one. Continuing from converged orbitals into a **new** state average is a real
+thing to want, and it is the `coeff=` of `kuiva.interface.api.casscf` (the stage takes its
+orbitals from upstream), not `restart=`. `max_iter` counts **total** macro-iterations across the
+restart, so an interrupted-and-restarted run costs what an uninterrupted one would. (A
+checkpoint written before the average was recorded cannot be checked, and says so rather than
+passing quietly.)
 
 **`CASSCF.from_checkpoint(path, ref)` materializes a *finished* one**, with no
 macro-iterations at all, so a dump or a correction that was never requested does not cost
@@ -226,21 +230,22 @@ kuiva.PropertyDump(cas.run(), "props.out").run()
 ```
 
 The orbitals come back exactly and the states are re-solved at them, seeded by the stored CI
-vectors, which starts the eigensolver at the answer. ⚠ With the vectors thinned away the
-solve is cold: the spectrum is the same, but inside a degenerate manifold the eigensolver's
-basis is arbitrary and this is a different one — nothing phase-invariant moves (see
+vectors, which starts the eigensolver at the answer. ⚠ With the vectors thinned away the solve
+is cold: the spectrum is the same, but inside a degenerate manifold the eigensolver's basis is
+arbitrary and this is a different one — nothing phase-invariant moves (see
 [notation](../notation.md#degenerate-blocks-and-arbitrary-phases)), and the run says so.
 `n_states`/`weights` come **from** the file here, because there is no optimization left to
-configure. The one diagnostic that does not come back is the state-average boundary check at
-the *starting* orbitals: it is a statement about a trajectory, and the trajectory is over.
+configure. An unconverged file is refused unless `require_converged=False` accepts the iterate,
+with a warning. The one diagnostic that does not come back is the state-average boundary check
+at the *starting* orbitals: it is a statement about a trajectory, and the trajectory is over.
 
 **SC-NEVPT2 checkpoints too** (`NEVPT2(cas, checkpoint=path, restart=path)`), per
 `(state, class)` pair — the only boundary that stage has. A class result is a handful of
-scalars, so the whole table is kilobytes whatever the active space, and it never has to
-choose what to give up; `deadline=` and `signals=` stop it between classes with the finished
-ones written, and `NEVPT2.from_checkpoint(path, cas)` rebuilds the finished correction from
-the table alone. ⚠ **It stores no reference** — the orbitals and CI vectors belong to the
-CASSCF file, and this one keeps a digest. A restart against a different reference is
-refused: inside a degenerate manifold the CI basis is arbitrary, so resuming across a
-re-solved reference would compute some members of a manifold in one basis and some in
-another, and the barycentre would belong to neither run.
+scalars, so the whole table is kilobytes whatever the active space, and it never has to choose
+what to give up; `deadline=` and `signals=` stop it between classes with the finished ones
+written, and `NEVPT2.from_checkpoint(path, cas).run()` rebuilds the finished correction from the
+table alone. ⚠ **It stores no reference** — the orbitals and CI vectors belong to the CASSCF
+file, and this one keeps a digest. A restart against a different reference is refused: inside a
+degenerate manifold the CI basis is arbitrary, so resuming across a re-solved reference would
+compute some members of a manifold in one basis and some in another, and the barycentre would
+belong to neither run.

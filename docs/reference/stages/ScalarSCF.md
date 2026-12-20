@@ -24,8 +24,8 @@ PySCF-free `ScalarX2CData` everything downstream builds on).
 | `with_soc` | `True` | `False` ingests no two-component Hamiltonian at all: a scalar-relativistic calculation, warned about every time |
 | `configuration` | per-element default | atomic reference states for the mean field **and** the atomic-reference charges: `{atom: "+3"}` or `{atom: "[Xe]4f1"}`, keyed by element / label / 1-based number |
 
-**SCF convergence** (checked at construction through the same implementation that applies
-them)
+**SCF convergence** (the levers, `reference` and `stability` are checked at construction,
+through the same implementation that applies them)
 
 | option | default | meaning |
 |---|---|---|
@@ -37,7 +37,7 @@ them)
 | `damp` | `0.0` | mixes the previous Fock matrix in; slower, steadier |
 | `diis` | `"cdiis"` | `"adiis"`, `"ediis"`, or `False`; with `diis_space=`, `diis_start_cycle=` |
 | `init_guess` | `"minao"` | `"atom"`, `"1e"`/`"hcore"`, `"huckel"`, `"mod_huckel"`, `"sap"` — ⚠ an unrecognized name is **refused**, not silently substituted |
-| `second_order` | `False` | the CIAH Newton solver; does not use the four levers above, and asking for both warns |
+| `second_order` | `False` | the CIAH Newton solver [[217]](../../references.md#r217); does not use `level_shift`, `damp` or the DIIS settings, and asking for both warns (`init_guess` still applies) |
 | `stability` | `"auto"` | ⚠ `"auto"` checks every open-shell (ROHF/UHF) reference and warns on a saddle, and leaves RHF unchecked; `"check"` checks any reference; `"follow"` also rotates into the unstable mode and re-solves, up to three times; `False` switches it off |
 | `allow_unconverged_scf` | `False` | ⚠ an SCF that runs out of cycles **refuses**; this proceeds deliberately and warns |
 
@@ -47,7 +47,7 @@ them)
 |---|---|---|
 | `init_guess` | `"minao"` | a standard starting density (above) |
 | `guess_from` | `None` | a finished `ScalarSCF` (or its data): same basis — used as-is; different basis — projected [[50]](../../references.md#r50) |
-| `broken_symmetry` | `None` | `{"Fe1": +5, "Fe2": -5}`: signed unpaired-electron counts per centre; builds the spin-polarized guess [[196]](../../references.md#r196)[[197]](../../references.md#r197); needs `reference="uhf"`; `bs_min_population=` is the localization floor |
+| `broken_symmetry` | `None` | `{"Fe1": +5, "Fe2": -5}`: signed unpaired-electron counts per centre; builds the spin-polarized guess [[196]](../../references.md#r196)[[197]](../../references.md#r197); needs `reference="uhf"`; `bs_min_population=` is the localization floor (default 0.5) |
 
 **The two-electron route**
 
@@ -55,9 +55,9 @@ them)
 |---|---|---|
 | `fitting` | `"auto"` | `"cholesky"` (store the ERI array, factorize, release), `"cholesky-direct"` (never form the array), `"df"` (density fitting); `"auto"` lets the memory plan decide |
 | `auxbasis` | `None` | the DF auxiliary basis (giving one selects DF); ⚠ a Coulomb-fitting auxiliary warns — not accurate enough for correlated integrals |
-| `cholesky_tol` | `1e-8` | the Cholesky error bound [[74]](../../references.md#r74) — decided on *relative* energies; see below |
-| `orbit_pivots` | `True` | pivot on complete symmetry orbits [[78]](../../references.md#r78), keeping the factorization exactly rotationally invariant; off = plain pivoting, for measurement only |
-| `one_centre` | `True` | the one-centre (atomic) decomposition construction |
+| `cholesky_tol` | `1e-8` | the Cholesky error bound [[74]](../../references.md#r74) — decided on *relative* energies; ⚠ used here on the direct route only, see below |
+| `orbit_pivots` | `True` | pivot on complete symmetry orbits [[78]](../../references.md#r78), keeping the factorization exactly rotationally invariant; off = plain pivoting, for measurement only; ⚠ direct route only, as `cholesky_tol` |
+| `one_centre` | `True` | group only shell pairs on one atom into pivot orbits; `False` groups every shell pair. ⚠ Direct route only, and not an option of `Reference` |
 | `factors` | `"auto"` | where the finished factor rows live: `"in-core"`, `"scratch"` (spill + stream back, bitwise), `"streamed"` (out-of-core decomposition, ⚠ not bitwise), `"auto"` |
 
 **Memory and planning**
@@ -66,6 +66,7 @@ them)
 |---|---|---|
 | `memory_gb` | configured | the memory limit for this calculation; with no configured value either, the run refuses to start |
 | `n_active`, `n_active_elec`, `n_states`, `nevpt2` | `None`/`False` | *planning only*: sharpen the pre-flight with the multireference stage's dimensions, so a CAS the CI cannot hold is refused before the SCF is paid for. The CASSCF still states its own space |
+| `verbose` | `0` | PySCF's own print level |
 
 **Properties, analysis, symmetry**
 
@@ -73,7 +74,7 @@ them)
 |---|---|---|
 | `gauge_origin` | centre of mass | where `L` is defined about — fixed **here**, at ingestion; five forms below |
 | `property_picture_change` | `False` | picture-change-transform the property operators (`L+2S` and `r` together, never one alone) |
-| `anomaly_picture_change` | `False` | the further small-component term of the `g_e − 2` anomaly |
+| `anomaly_picture_change` | `False` | the further small-component term of the `g_e − 2` anomaly; needs `property_picture_change=True`, refused without it |
 | `atomic_reference` | `False` | compute the free-atom reference orbitals at ingestion — required for AVAS and the atomic-reference charges |
 | `point_group` | from the `Molecule` | abelian double-group symmetry; `classification=` likewise (see [Molecule](Molecule.md)) |
 
@@ -83,7 +84,7 @@ them)
 |---|---|---|---|
 | **`X2C-AMF`** *(default)* | exact, molecular | atomic mean field | **everything** |
 | `X2C-AMF-DLU` | local (atom-blocked, DLU) | atomic mean field | systems where the exact decoupling is prohibitive |
-| `X2C-1e` | exact, molecular | none | SOC-free comparisons, diagnostics |
+| `X2C-1e` | exact, molecular | none | anything not about spin–orbit coupling; diagnostics |
 | `X2C-1e-DLU` | local | none | diagnostics; doubly approximate |
 | `X2C-mmf` | exact, molecular | **molecular** mean field | ⚠ benchmark only |
 
@@ -211,12 +212,15 @@ is trivalent", so say which atom.
 Which Cholesky route runs is decided by the memory plan by default (`fitting="auto"`): the
 stored-array route wherever its plan fits the configured limit, `"cholesky-direct"`
 [[76]](../../references.md#r76) where it does not — same decomposition, same threshold, same
-error bound, with each integral column evaluated when the pivoting asks for it. The two
-routes cost the same CPU within a few per cent beyond ~160 basis functions, so the
-`O(nao⁴/8)` array is the entire decision; the output's "two-electron route" line states the
-choice and why. Either route changes no result (measured identical on a spin–orbit spectrum,
-3e-15 on the integrals). ⚠ On the direct route the decomposition happens **in this stage**,
-so `cholesky_tol` and `orbit_pivots` belong here rather than to `Reference`.
+error bound, with each integral column evaluated when the pivoting asks for it. The two routes
+cost the same CPU within a few per cent beyond ~160 basis functions, so the `O(nao⁴/8)` array is
+the entire decision; the output's "two-electron route" line states the choice and why. Either
+route changes no result (measured identical on a spin–orbit spectrum, 3e-15 on the integrals). ⚠
+On the direct route the decomposition happens **in this stage**, so `cholesky_tol`,
+`orbit_pivots` and `one_centre` are taken from here; on the stored route it happens in
+[`Reference`](Reference.md), which uses its own `cholesky_tol` and `orbit_pivots`, and the
+values given here are **ignored without a message**. With `fitting="auto"`, state a non-default
+threshold on **both** stages.
 
 `factors=` is the second, independent choice — where the finished factor rows live — a
 ladder of two claims: `"scratch"` spills the rows after the decomposition and streams them

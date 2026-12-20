@@ -10,13 +10,14 @@ Options are on the [`ScalarSCF`](../reference/stages/ScalarSCF.md) page.
 
 ## The spinor basis, briefly
 
-Each real scalar orbital $`\phi_p`$ becomes the Kramers pair $`(\psi_{2p}, \hat T\psi_{2p+1})`$
-with $`\hat T = -i\sigma_y K`$ — the conventions, fixed once and relied on by the CI
-addressing, are in [notation](../notation.md#the-spinor-basis)
+Each real scalar orbital $`\phi_p`$ becomes the Kramers pair
+$`(\psi_{2p},\ \psi_{2p+1} = \hat T\psi_{2p})`$ with $`\hat T = -i\sigma_y K`$ — the
+conventions, fixed once and relied on by the CI addressing, are in
+[notation](../notation.md#the-spinor-basis)
 [[20]](../references.md#r20)[[57]](../references.md#r57). The guess carries no spin–orbit
-coupling; the coupling is introduced when the two-component wavefunction is built and
-optimized, and the complex part of the orbital rotation is what lets the CASSCF respond to
-it ([casscf](casscf.md)).
+coupling; the coupling is introduced when the two-component wavefunction is built and optimized,
+and the complex part of the orbital rotation is what lets the CASSCF respond to it
+([casscf](casscf.md)).
 
 ## X2CAMF: the two-electron picture change
 
@@ -65,19 +66,21 @@ $`\tilde D`$ behind the four-component one. Three parts of this expression are l
   implementation [[18]](../references.md#r18); the third term compensates for the one- and
   two-electron decouplings being defined by different operators.
 
-The correction is applied in **one place, in the AO basis, before any change of basis** —
-so no caller can transform one part and forget the other — and the Hamiltonian carries a
-screening *record* stating what it already contains: adding a correction to a Hamiltonian
-whose record is not `"none"` double-counts it. ⚠ The correction has a **spin-free part as
-well, and it is the larger one**; the two are reported separately and never summed, and
-**no reported total energy contains the mean-field double-counting term** — an absolute
-Kuiva total is not directly comparable with a four-component total until that term is
-accounted for. Relative energies are unaffected.
+The correction is applied in **one place, in the AO basis, before any change of basis** — so no
+caller can transform one part and forget the other — and the Hamiltonian carries a screening
+*record* stating what it already contains: adding a correction to a Hamiltonian whose record is
+not `"none"` double-counts it. ⚠ The correction has a **spin-free part as well, and it is the
+larger one**; the two are reported separately and never summed, and ⚠ **every correlated total
+contains $`\Delta G`$ whole**, as an expectation value of the corrected Hamiltonian does, where
+a mean-field energy functional counts it with a half. Kuiva does not subtract the difference,
+$`\tfrac12 \mathrm{Tr}(D\,\Delta G)`$, so it must be subtracted before an absolute total is
+compared with a four-component one (the scalar SCF energy contains no $`\Delta G`$ at all).
+Relative energies are unaffected.
 
 ### The atomic solves, their reference states, and the cache
 
-The price of the default is one four-component atomic SCF per unique element — sub-second
-for a light atom, tens of minutes for a lanthanide. Three things about those solves:
+The price of the default is one four-component atomic SCF per unique element — sub-second for a
+light atom, tens of minutes for a lanthanide. What to know about those solves:
 
 - ⚠ **The atomic SCF is constrained to spherical solutions, and fractional occupation is
   not that constraint.** The spherically symmetric point of a fractionally occupied
@@ -89,14 +92,26 @@ for a light atom, tens of minutes for a lanthanide. Three things about those sol
   baked in.
 - **Open shells are occupied by average of configuration**
   [[21]](../references.md#r21)[[23]](../references.md#r23), not aufbau; the reference
-  configuration defaults to the neutral atom — except the f block, which defaults to M(3+),
-  on chemistry. `configuration=` overrides per atom
+  configuration defaults to the neutral atom — except the f block, which defaults to M(3+), on
+  chemistry. The energy is the true configuration average, not the energy of the fractional
+  density: for an open shell $`s`$ of $`q`$ electrons in $`n = 4l+2`$ spinors the functional
+  gains $`\tfrac12(\alpha_s - 1)\,\mathrm{Tr}(D_s G[D_s])`$ with
+  $`\alpha_s = n(q-1)/\big(q(n-1)\big)`$ [[226]](../references.md#r226). ⚠ This coupling shapes
+  the atomic orbitals only: the $`G[D_{4c}]`$ that is picture-changed, and the $`G_{nr}`$
+  subtracted from it, are the plain $`J-K`$ of the averaged density, as the molecular
+  Hamiltonian's two-electron operator is. `configuration=` overrides per atom
   ([ScalarSCF](../reference/stages/ScalarSCF.md#reference-configurations-configuration)).
+- **Two checks refuse a correction that would look plausible**: a converged atomic density
+  anisotropic beyond 1e-6, and a $`\Delta G`$ whose time-reversal-odd part exceeds 1e-3 of the
+  terms it is built from (above 1e-8 it warns, and the odd part is projected out). Hydrogen,
+  like any one-electron reference, has no second electron to screen: its correction is exactly
+  zero and costs no solve.
 - **The solve is geometry-independent and cached persistently**, keyed on
-  `(element, basis content, configuration, interaction, nuclear model, c)` — the basis by
-  its parsed content rather than its name, the configuration canonicalized, and the speed
-  of light included so the $`c \to \infty`$ tests cannot be fooled by a cache hit
-  ([configuration](../guide/configuration.md#the-atomic-mean-field-cache)).
+  `(element, basis content, configuration, interaction, nuclear model, c, backend, uncontract)`,
+  plus a formula version that retires every stored entry when the correction's numerical content
+  changes — the basis by its parsed content rather than its name, the configuration
+  canonicalized, and the speed of light included so the $`c \to \infty`$ tests cannot be fooled
+  by a cache hit ([configuration](../guide/configuration.md#the-atomic-mean-field-cache)).
 
 ### The interaction: Coulomb, Gaunt, Breit
 
@@ -131,10 +146,12 @@ agree to 1e-13 Eh.
 a default (it always uses the neutral-atom reference, cannot decouple in a contracted
 basis, and refuses a finite nucleus).
 
-Empirical screening alternatives — SNSO/Boettger factors and a Breit–Pauli AMFI
-[[28]](../references.md#r28)[[29]](../references.md#r29)[[30]](../references.md#r30) — were
-considered and **rejected**, not deferred: their parameters are fitted to neutral atoms and
-applied to ions in ligand fields, which is precisely this program's regime.
+Two alternatives
+[[28]](../references.md#r28)[[29]](../references.md#r29)[[30]](../references.md#r30) were
+considered and **rejected**, not deferred: SNSO/Boettger screening factors, whose parameters are
+fitted to neutral atoms and would be applied to ions in ligand fields, which is precisely this
+program's regime; and a Breit–Pauli AMFI, which is redundant as a cross-check beside the
+experimental light-atom fine structure and the external-code comparisons.
 
 ## Comparing with other codes
 

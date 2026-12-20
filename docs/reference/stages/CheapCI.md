@@ -31,7 +31,7 @@ identity).
 
 | option | default | meaning |
 |---|---|---|
-| `n_states` | `1` | states in the cheap average; also an `EnergyWindow` ([CASSCF](CASSCF.md#choosing-the-states-by-an-energy-cutoff)), resolved once on the *selected* space at the first solve and then **held** for this stage's own orbital loop — the pre-optimization is qualitative and its count is an estimate. `.n_states` is the resolved count afterwards, `.window` the resolution and `.spectrum_cm` the relative spectrum a downstream windowed stage takes its first rung from |
+| `n_states` | `1` | states in the cheap average; also an `EnergyWindow` ([CASSCF](CASSCF.md#choosing-the-states-by-an-energy-cutoff)), resolved on the *selected* space at the first solve, **held** for this stage's own orbital loop, and resolved once more at the returned orbitals — the pre-optimization is qualitative and its count is an estimate. A per-irrep mapping is not supported here. `.n_states` is that last count, `.window` the resolution and `.spectrum_cm` the relative spectrum a downstream windowed stage takes its first rung from |
 | `allow_degenerate_cut` | `False` | ⚠ a selection splitting a degenerate orbital group is refused ([active-spaces](../../methods/active-spaces.md#active-spaces)) |
 | `max_iter` | `20` | macro-iteration budget |
 | `mode` | `"quasi-newton"` | the orbital step engine |
@@ -40,6 +40,7 @@ identity).
 | `space_policy` | `"event"` | how determinant re-selection meets the optimizer: event-gated by default |
 | `freeze_determinants` | `None` | pin the determinant space across iterations |
 | `tau`, `event_interval` | `1e-6`, `1` | the event-gating controls |
+| `report` | `True` | the standard output blocks |
 
 **The selected CI** (from `kuiva.mcscf.preopt.cheap_ci`)
 
@@ -47,11 +48,12 @@ identity).
 |---|---|---|
 | `max_determinants` | `6000` | ceiling on the selected space |
 | `max_reference` | `500` | ceiling on the reference set |
-| `max_excitation` | `2` | excitation rank out of the reference set |
+| `max_excitation` | `2` | `1` (singles) or `2` (singles and doubles) out of the generators; higher values act as `2` |
 | `selection_rounds` | `2` | selection/diagonalization rounds |
 | `max_generators` | `200` | bounded generator set (the ASCI-style selection [[91]](../../references.md#r91)) |
 | `ensemble_selection` | `True` | select for the state ensemble rather than the ground state |
-| `state_weights` | equal | the ensemble weights |
+| `state_weights` | equal | the ensemble weights. Refused beside a window |
+| `seed` | `None` | determinants kept whole through the selection; `max_determinants` then bounds what is added to them |
 | `with_2rdm` | `True` | build the 2-RDM (needed by the orbital step) |
 
 ## What comes out
@@ -64,9 +66,13 @@ pre.suggested_active()        # fractionally occupied spinors — a LOWER BOUND,
 - ⚠ **`suggested_active()` is a lower bound by construction**: occupation-based selection
   [[108]](../../references.md#r108)[[113]](../../references.md#r113) cannot flag an empty
   orbital that a better treatment would populate. Combine it with orbital character and
-  near-degeneracy. The concrete case: it will **never** suggest a double shell — the
-  correlating shell is empty at this level of treatment (~1e-4 occupations) — so a double
-  shell has to be asked for (`avas=dict(..., n_shells=2)`).
+  near-degeneracy. The concrete case: it will **never** suggest a double shell — the correlating
+  shell is empty at this level of treatment (~1e-4 occupations) — so a double shell has to be
+  asked for (`avas=dict(..., n_shells=2)`). It keeps the spinors whose `.occupations` value lies
+  strictly between 0.02 and 0.98 (`window=`), optionally also above an `entropy_threshold=`, and
+  refuses a window edge that cuts a group of equal occupations (`allow_degenerate_cut=True`
+  proceeds). `.occupations` belongs to the returned orbitals one by one; `.natural_occupation`
+  is the eigenvalue spectrum, and for a truncated CI the two differ slightly.
 - `.spectrum_cm` is the **handoff**: a downstream `CASSCF` given the same window takes its
   ladder's first rung from this spectrum, re-resolved against that window. ⚠ A rung, never a
   verdict — a truncated CI in a truncated space is qualitative, which is exactly what a first

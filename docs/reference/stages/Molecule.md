@@ -20,7 +20,7 @@ mol = kuiva.Molecule(
 | `spin` | `0` | `2S`, the number of unpaired electrons (PySCF convention) |
 | `unit` | `"Angstrom"` | geometry unit; `"Bohr"` to override |
 | `point_group` | `None` | abelian double-group symmetry: `"auto"`, or a name of the D2h chain; `None` means no labels and the pre-symmetry behaviour everywhere |
-| `classification` | `"auto"` | the non-abelian classification layer (needs `point_group`); labels converged states by the full double group's irreps, changes no number; `False` switches it off |
+| `classification` | `"auto"` | the non-abelian classification layer (needs `point_group`); labels converged states by the irreps of the largest supported point double group ([limits](../../methods/symmetry.md#the-non-abelian-layer-classification-never-adaptation)); a group name requests that one, changes no number; `False` switches it off |
 | `nuclear_model` | `"point"` | nuclear charge distribution: `"point"` or `"gaussian"` (the Visscher–Dyall finite nucleus [[24]](../../references.md#r24)) |
 | `environment` | `None` | an `Environment` of point charges (below) |
 
@@ -46,10 +46,12 @@ basis={"U": "cc-pVTZ-X2C", "default": "x2c-TZVPall-2c"}     # the actinide patte
 The registered families: the Karlsruhe `x2c-nZVPall` / `-2c` sets
 [[33]](../../references.md#r33)[[34]](../../references.md#r34) (segmented, H–Rn; the `-2c`
 recontraction is the default choice for two-component work), the Peterson `cc-pVnZ-X2C` /
-`cc-pwCVnZ-X2C` sets [[35]](../../references.md#r35)[[36]](../../references.md#r36)[[37]](../../references.md#r37)
-(alkali/alkaline-earth, lanthanides, actinides; CBS-extrapolable), the Dyall uncontracted
-sets [[39]](../../references.md#r39) (benchmarking), and ANO-RCC
-[[40]](../../references.md#r40)[[41]](../../references.md#r41)[[42]](../../references.md#r42)[[43]](../../references.md#r43).
+`cc-pwCVnZ-X2C` sets and their `aug-` forms
+[[35]](../../references.md#r35)[[36]](../../references.md#r36)[[37]](../../references.md#r37)
+(alkali/alkaline-earth, lanthanides, actinides; CBS-extrapolable), the Dyall uncontracted sets
+[[39]](../../references.md#r39) (benchmarking), and ANO-RCC
+[[40]](../../references.md#r40)[[41]](../../references.md#r41)[[42]](../../references.md#r42)[[43]](../../references.md#r43)
+(also at the fixed contractions `ANO-RCC-VDZP` and `ANO-RCC-VTZP`).
 
 - **Mixing families across atoms is allowed and checked**: every per-atom basis must target
   a compatible relativistic treatment. Two X2C recontractions pass silently; ANO-RCC (a
@@ -64,14 +66,14 @@ sets [[39]](../../references.md#r39) (benchmarking), and ANO-RCC
 ### Ghost atoms
 
 An atom written `("ghost-Cl", pos)` carries chlorine's basis functions and nothing else: no
-nucleus, no electrons, no mass — what a counterpoise correction is made of. **The label is
-the address**: `basis={"ghost-Ar": ...}` reaches it and `basis={"Ar": ...}` does not. Two
-ghosts of one element get decorated labels (`ghost-Ar1`, `ghost-Ar2`) and may carry
-different bases. A ghost has no chemistry — no atomic mean field, no free-atom reference, no
-oxidation state (stating a configuration for one is refused) — but it costs what its
-functions cost: it enters the working basis, the integrals, the memory plan and the symmetry
-detection like any other centre. `X-Cl` and `ghost:Cl` are accepted and normalized to
-`ghost-Cl`.
+nucleus, no electrons, no mass — what a counterpoise correction is made of. **The label is the
+address**: `basis={"ghost-Ar": ...}` reaches it and `basis={"Ar": ...}` does not. Two ghosts of
+one element may carry different bases, addressed as `ghost-Ar2`, `ghost-Ar3` — the number is the
+atom's 1-based position in the molecule, as for real atoms. A ghost has no chemistry — no atomic
+mean field, no free-atom reference, no oxidation state (stating a configuration for one is
+refused) — but it costs what its functions cost: it enters the working basis, the integrals, the
+memory plan and the symmetry detection like any other centre. `X-Cl` and `ghost:Cl` are accepted
+and normalized to `ghost-Cl`.
 
 ### The nuclear model
 
@@ -98,11 +100,12 @@ how to build and converge one).
 | `picture_change` | `False` | transform the embedding potential through the Hamiltonian's own X2C decoupling instead of adding the bare operator (measured ~1e-5 relative; costs an integral per charge) |
 | `label` | `""` | free text carried into the provenance |
 
-The field reaches exactly two things — the one-electron Hamiltonian and a separately
-reported charge–nucleus energy — and moves neither the gauge origin nor the reported nuclear
-repulsion; it does take part in symmetry detection. A charge closer than 0.5 bohr to a
-nucleus is refused. The provenance records the field by count, net charge, extent and a
-digest.
+The field reaches exactly two things — the one-electron Hamiltonian and a separately reported
+charge–nucleus energy — and moves neither the gauge origin nor the reported nuclear repulsion;
+it does take part in symmetry detection: a field of lower symmetry restricts the labels, a named
+`point_group` it breaks is refused, and the non-abelian classification is switched off with a
+warning. A charge closer than 0.5 bohr to a nucleus is refused. The provenance records the field
+by count, net charge, extent and a digest.
 
 ## `CustomBasis(data, relativistic_treatment, ...)`
 
@@ -117,7 +120,7 @@ mol = kuiva.Molecule(atoms=[...], basis={"Ce": custom, "Cl": "x2c-SVPall-2c"})
 
 | field | default | meaning |
 |---|---|---|
-| `data` | — | an NWChem-format string (what Basis Set Exchange [[9]](../../references.md#r9) emits), or `{element: shells}` |
+| `data` | — | an NWChem-format string for **one element** (what Basis Set Exchange [[9]](../../references.md#r9) emits), or `{element: shells}`, each value an NWChem string or parsed shells; a string defining several elements is refused |
 | `relativistic_treatment` | ⚠ **required** | `"x2c-2c"`, `"x2c-1c"`, `"dkh"` or `"nonrel"` |
 | `name` | `"custom"` | a label for output and provenance |
 | `notes` | `""` | free text carried into the provenance |

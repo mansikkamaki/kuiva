@@ -45,17 +45,22 @@ documents exactly the code it ships with, and the limits below are those of that
   The DLU-transformed magnetic moment and electric dipole operators remain unmeasured.
 - **Absolute total energies are bounded by the basis, not by the code's thresholds**
   ([integrals](methods/integrals.md#the-default-threshold-and-what-it-does-and-does-not-bound)):
-  the Cholesky default was decided on relative energies (error cancellation measured
-  ~500×); walking up a basis series moves an absolute total by six to eight orders more
-  than tightening the threshold does. ⚠ A Kuiva total also omits the mean-field
-  double-counting term ([soc](methods/soc.md#x2camf-the-two-electron-picture-change)), so
-  it is not directly comparable with a four-component total in any case. Relative energies
-  — what everything here is about — are unaffected.
-- ⚠ **No actinide system is validated at any tier.** The committed cross-checks against
-  DIRAC and OpenMolcas stop at Bi (Z = 83); the heaviest f element in them is Dy. The basis
-  sets are registered, the Hamiltonian has no element cutoff, and nothing in the path is
-  element-specific — but "in scope" is not "tested", and an actinide number out of this
-  code currently has no external reference behind it.
+  the Cholesky default was decided on relative energies (error cancellation measured ~500×);
+  walking up a basis series moves an absolute total by six to eight orders more than tightening
+  the threshold does. ⚠ A correlated Kuiva total also contains the mean-field double-counting
+  term, which is not subtracted ([soc](methods/soc.md#x2camf-the-two-electron-picture-change)),
+  so it is not directly comparable with a four-component total in any case. Relative energies —
+  what everything here is about — are unaffected.
+- ⚠ **An open-shell SCF can converge onto a saddle point, and which stationary point it reaches
+  can depend on the thread count**
+  ([ScalarSCF](reference/stages/ScalarSCF.md#is-the-converged-solution-a-minimum-at-all)). Open
+  shells are checked by default and a saddle is warned about, not followed; `stability="follow"`
+  settles it. An RHF is not checked unless asked.
+- ⚠ **No actinide system is validated at any tier.** The committed cross-checks against DIRAC
+  and OpenMolcas stop at Bi (Z = 83); the heaviest f element in them is Yb. The basis sets are
+  registered, the Hamiltonian has no element cutoff, and nothing in the path is element-specific
+  — but "in scope" is not "tested", and an actinide number out of this code currently has no
+  external reference behind it.
 
 ## Sizes and ceilings
 
@@ -142,6 +147,6 @@ documents exactly the code it ships with, and the limits below are those of that
   an external code's job.
 - **Four-component methods are out of scope**: four-component machinery exists only as an
   ingredient of the two-electron picture change.
-- **An unrestricted reference gives spinors that are not Kramers paired**, so an active
-  space cannot be a contiguous spinor range there
+- **An unrestricted reference gives spinors that are not Kramers paired**, so an active space
+  should not be a contiguous spinor range there (warned about, not refused)
   ([scf-reference](methods/scf-reference.md#restricted-and-unrestricted-references)).

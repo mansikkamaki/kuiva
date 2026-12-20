@@ -31,9 +31,11 @@ Stage names link to the reference page carrying the quick table and elaboration;
 | `coeff` | `CASCI` (and `api.casscf`) | [CASCI](stages/CASCI.md#the-inheritance-rules) |
 | `comments` | `PropertyDump` | [PropertyDump](stages/PropertyDump.md#quick-reference) |
 | `configuration` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#reference-configurations-configuration) |
-| `conv_energy`, `conv_grad` | `CASSCF` (optimizer), `CheapCI` | [CASSCF](stages/CASSCF.md#quick-reference) |
+| `conv_energy` | `CASSCF` (optimizer) | [CASSCF](stages/CASSCF.md#quick-reference) |
+| `conv_grad` | `CASSCF` (optimizer), `CheapCI` | [CASSCF](stages/CASSCF.md#quick-reference), [CheapCI](stages/CheapCI.md#quick-reference) |
 | `conv_tol`, `conv_tol_grad`, `max_cycle` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#quick-reference) |
 | `damp`, `level_shift`, `diis`, `diis_space`, `diis_start_cycle` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#when-the-scf-will-not-converge) |
+| `data`, `relativistic_treatment`, `name`, `notes` | `CustomBasis` | [Molecule](stages/Molecule.md) |
 | `deadline` | `CASSCF`, `NEVPT2` | [clusters](../guide/clusters.md#stopping-before-the-queue-does-deadline) |
 | `decoupling_options` | `ScalarSCF` | [x2c](../methods/x2c.md#local-decoupling-dlu) |
 | `deleted_virtual`, `frozen_core` | `NEVPT2` | [NEVPT2](stages/NEVPT2.md#quick-reference) |
@@ -62,9 +64,11 @@ Stage names link to the reference page carrying the quick table and elaboration;
 | `n_states=EnergyWindow(...)` | `CheapCI`, `CASSCF`, `CASCI` | [CASSCF](stages/CASSCF.md#choosing-the-states-by-an-energy-cutoff), [casscf](../methods/casscf.md#resolving-the-count-from-an-energy-cutoff) |
 | `natural_spinors`, `space_policy`, `freeze_determinants`, `tau`, `event_interval` | `CheapCI` | [CheapCI](stages/CheapCI.md#quick-reference) |
 | `nevpt2` (planning flag) | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#quick-reference) |
-| `norm_cutoff`, `degeneracy_tol`, `on_split` | `NEVPT2` (also `solver_options`) | [NEVPT2](stages/NEVPT2.md#quick-reference) |
+| `norm_cutoff`, `degeneracy_tol`, `on_split` | `NEVPT2` | [NEVPT2](stages/NEVPT2.md#quick-reference) |
 | `nuclear_model` | `Molecule` | [x2c](../methods/x2c.md#the-nuclear-charge-model) |
-| `orbit_pivots`, `one_centre` | `ScalarSCF`, `Reference` | [integrals](../methods/integrals.md#one-centre-pivoting-symmetry-enforced-structurally) |
+| `one_centre` | `ScalarSCF` (direct route only) | [ScalarSCF](stages/ScalarSCF.md#the-two-electron-route) |
+| `orbit_pivots` | `ScalarSCF`, `Reference` | [integrals](../methods/integrals.md#one-centre-pivoting-symmetry-enforced-structurally) |
+| `point_charges`, `picture_change`, `label` | `Environment` | [Molecule](stages/Molecule.md#environmentpoint_charges-) |
 | `point_group` | `Molecule`, `ScalarSCF` | [symmetry](../methods/symmetry.md) |
 | `preserve_symmetry` | `CASSCF` | [CASSCF](stages/CASSCF.md#per-irrep-selection) |
 | `project_from`, `projection` | `CASSCF` | [workflows](../guide/workflows.md#a-casscf-from-a-different-basis-set-project_from) |
@@ -72,6 +76,7 @@ Stage names link to the reference page carrying the quick table and elaboration;
 | `reference` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#quick-reference) |
 | `report` | most stages | the standard output blocks; `False` silences them |
 | `scheme`, `threshold` (orthogonalization) | `Reference` | [Reference](stages/Reference.md#quick-reference) |
+| `second_order_start` | `CASSCF` (optimizer) | [CASSCF](stages/CASSCF.md#quick-reference) |
 | `screening`, `screening_options` | `ScalarSCF` | [soc](../methods/soc.md), [ScalarSCF](stages/ScalarSCF.md#the-hamiltonian-by-name) |
 | `second_order`, `stability` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#is-the-converged-solution-a-minimum-at-all) |
 | `signals` | `CASSCF`, `NEVPT2` | [clusters](../guide/clusters.md#the-kill-nobody-announced-signals) |
@@ -80,6 +85,7 @@ Stage names link to the reference page carrying the quick table and elaboration;
 | `threshold` (character selection) | `CheapCI`, `CASSCF`, `CASCI` | [active-spaces](../methods/active-spaces.md#selection-by-orbital-character) |
 | `title` | `PropertyDump` | [PropertyDump](stages/PropertyDump.md#quick-reference) |
 | `unit` | `Molecule`, `Environment` | [Molecule](stages/Molecule.md), [notation](../notation.md#units-and-physical-constants) |
+| `verbose` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#quick-reference) |
 | `weights` | `CASSCF`, `CASCI` | [CASSCF](stages/CASSCF.md#quick-reference) |
 | `with_soc` | `ScalarSCF` | [workflows](../guide/workflows.md#turning-spin-orbit-coupling-off) |
 | `x2c_approx` | `ScalarSCF` | [ScalarSCF](stages/ScalarSCF.md#the-hamiltonian-by-name), [x2c](../methods/x2c.md) |
@@ -103,9 +109,11 @@ max_states=64, max_rounds=4)` — the third form of `n_states`, all of it docume
 | sub-option | inside | on | documented |
 |---|---|---|---|
 | `backend`, `block`, `max_subspace` | `solver_options` | `CASSCF("ci")`, `CASCI` | [CASSCF](stages/CASSCF.md#solverci-the-conventional-ci) |
+| `budget_gb`, `min_interval`, `cost_fraction`, `ci_vectors` | `checkpoint_options` | `CASSCF` | [clusters](../guide/clusters.md#checkpointing) |
+| `conv_tol`, `max_iter`, `degeneracy_tol`, `on_split` | `solver_options` | `CASSCF("ci")`, `CASCI` | [CASSCF](stages/CASSCF.md#solverci-the-conventional-ci) |
 | `carry`, `scheme`, `repair_pairing` | `projection` | `CASSCF` | [workflows](../guide/workflows.md#a-casscf-from-a-different-basis-set-project_from), [integrals](../methods/integrals.md#carrying-orbitals-between-basis-sets) |
 | `enforce_kramers`, `kramers`, `warm_start` | `solver_options` | `CASSCF("ci")`, `CASCI` | [ci](../methods/ci.md#the-kramers-restricted-mode) |
 | `interaction`, `backend`, `uncontract` | `screening_options` | `ScalarSCF` | [soc](../methods/soc.md#the-interaction-coulomb-gaunt-breit) |
-| `max_pairs`, `n_shells`, `threshold` | `avas` | `CheapCI`, `CASSCF`, `CASCI` | [workflows](../guide/workflows.md#avas-when-no-single-orbital-is-the-target-shell) |
+| `atom`, `l`, `shells`, `threshold`, `n_pairs`, `n_shells`, `max_pairs` | `avas` | `CheapCI`, `CASSCF`, `CASCI` | [workflows](../guide/workflows.md#avas-when-no-single-orbital-is-the-target-shell) |
 | `min_interval` | `checkpoint_options` | `NEVPT2` | [NEVPT2](stages/NEVPT2.md#quick-reference) |
 | `partition`, `source` | `decoupling_options` | `ScalarSCF` | [x2c](../methods/x2c.md#local-decoupling-dlu) |

@@ -21,7 +21,7 @@ the moment matrices already built).
 | `include_l_s` | `True` | also write the bare `L` and `S` matrices |
 | `include_dipole` | `True` | write the electric-dipole block |
 | `comments` | `()` | extra header comment lines |
-| `inactive_tol` | module default | tolerance on the inactive contribution check |
+| `inactive_tol` | `1e-8` | tolerance on the inactive contribution of `L` and `S` [ħ]; exceeding it warns |
 | `report` | `True` | print the matrices' analysis to the log |
 
 ```python
@@ -30,10 +30,11 @@ kuiva.PropertyDump(pt, "ticl3.props").run()      # NEVPT2-corrected H; hybrid pr
 kuiva.PropertyDump(cas, "ticl3.props", include_dipole=False).run()
 ```
 
-Passing a finished `NEVPT2` substitutes the corrected energies on the diagonal **and
-records the hybrid protocol in the header** (`H` from perturbation theory, `mu` from the
-CASSCF states). That substitution is available only through this argument, never as a flag,
-so the file and its provenance cannot be separated.
+Passing a finished `NEVPT2` substitutes the corrected energies on the diagonal **and records the
+hybrid protocol in the file** (`H` from perturbation theory, `mu` from the CASSCF states) — a
+leading comment line and the `nevpt2` entry of the `[PROVENANCE]` JSON, not a `[HEADER]` key.
+That substitution is available only through this argument, never as a flag, so the file and its
+provenance cannot be separated.
 
 ## The file
 

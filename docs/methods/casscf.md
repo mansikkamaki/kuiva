@@ -51,11 +51,14 @@ answer, with no residual anywhere to notice. Redundant rotations (inactive–ina
 virtual–virtual) are never parameters; active–active rotations are redundant for a full CI
 and are opt-in, off by default.
 
-**The Fock matrices are built in the AO basis** from factorized densities, and nothing of
-size $`n_{\mathrm{param}}^2`$ is ever formed: the only three-index quantity transformed to MO
-is $`B^P_{p,t}`$ with one active index ([integrals](integrals.md#the-spinor-mo-transformation))
-— gigabytes against megabytes, every macro-iteration. This is the single most important
-performance decision in the module.
+**The Fock matrices are built in the AO basis** from factorized densities, and nothing of size
+$`n_{\mathrm{param}}^2`$ is ever formed: the only three-index quantity transformed to MO is
+$`B^P_{p,t}`$ with one active index ([integrals](integrals.md#the-spinor-mo-transformation)) —
+gigabytes against megabytes, every macro-iteration. The one exception is the second-order step,
+which holds the full square $`B^P_{pq}`$ for the span of one macro-iteration when it fits the
+transient memory budget [[218]](../references.md#r218) and falls back to the AO-basis route when
+it does not; the two agree to roundoff. This is the single most important performance decision
+in the module.
 
 ## The step, and the three ways to take it
 
@@ -63,10 +66,10 @@ All step types share the exact gradient, the trust region [[102]](../references.
 and the accept/reject logic; they differ only in the curvature model:
 
 - **`"quasi-newton"`** — self-scaled L-BFGS
-  [[104]](../references.md#r104)[[105]](../references.md#r105) preconditioned by an
-  approximate diagonal Hessian (a *preconditioner*, not a curvature claim: floored,
-  anisotropy-clamped, and a persistently negative diagonal is reported rather than damped).
-  Measured 3–4× less total work than the second-order step on problems that converge.
+  [[104]](../references.md#r104)[[105]](../references.md#r105) preconditioned by an approximate
+  diagonal Hessian $`2(n_q-n_p)(f_{pp}-f_{qq})`$ with $`f = F^I + F^A`$ (a *preconditioner*, not
+  a curvature claim: negative entries enter by magnitude, floored, and their number is logged at
+  DEBUG). Measured 3–4× less total work than the second-order step on problems that converge.
 - **`"second-order"`** — the exact orbital Hessian through an augmented-Hessian
   eigenproblem
   [[96]](../references.md#r96)[[97]](../references.md#r97)[[98]](../references.md#r98),
@@ -76,10 +79,10 @@ and the accept/reject logic; they differ only in the curvature model:
   quasi-Newton step does not converge at all — an answer versus none, not a speed
   difference.
 - **`"auto"`** (default) — start cheap, escalate when the **gradient trajectory** shows the
-  cheap step is going nowhere. The robust choice, not the cheapest; ⚠ it is the *orbital
-  problem* that decides the mode, never the CI cost — a heavy element or a large state
-  average wants `"second-order"` explicitly, and that is a caller decision
-  deliberately not inferred.
+  cheap step is going nowhere (less than a factor of 2 over 15 macro-iterations), or after three
+  stalled steps. The robust choice, not the cheapest; ⚠ it is the *orbital problem* that decides
+  the mode, never the CI cost — a heavy element or a large state average wants `"second-order"`
+  explicitly, and that is a caller decision deliberately not inferred.
 
 ⚠ **The scheme is two-step, and the wall is real**: the orbital–CI coupling is not in the
 Hessian, so the asymptotic rate is linear rather than quadratic — demonstrated cleanly by
@@ -145,8 +148,8 @@ hold the SCF reference determinant, the broken solution is **0.64 Eh below** wit
 symmetric point along a time-odd direction, and both descend monotonically.
 
 What separates them is a measurement at the **converged** point. The exact orbital Hessian is
-restricted to the time-odd rotations the constraint forbade and its lowest eigenvalue taken
-by Davidson — 20 to 30 Hessian-vector products, once, against the hundreds a second-order
+restricted to the time-odd rotations the constraint forbade and its lowest eigenvalue taken by
+Davidson — typically 20 to 30 Hessian-vector products, once, against the hundreds a second-order
 optimization spends:
 
 * **non-negative** — the symmetric solution is a minimum of the unconstrained problem too,
@@ -162,11 +165,13 @@ constrained and reports without releasing what `"auto"` would not, and `False` n
 
 ⚠ **The release is even-electron only.** At an odd count every level is at least doubly
 degenerate by Kramers' theorem, a broken solution has no such degeneracy, and the state-average
-gate refuses it downstream — so there is nothing to release *to*, and the verdict is reported
-with the constraint kept. ⚠ Two further limits: the measurement is meaningful only at a
-converged point, so a run that stopped on `max_iter` reports "not measured" rather than
-"stable"; and the released leg spends the **same** `max_iter` budget, so a release near the end
-of one is reported as a run that did not converge.
+gate refuses it downstream — so there is nothing to release *to*, and `"auto"` does not measure
+there; `kramers_stability=True` reports the verdict with the constraint kept. A constraint asked
+for explicitly (`kramers_rotation=True`) is never released either. ⚠ Two further limits: the
+measurement is meaningful only at a converged point, so a run that stopped on `max_iter` prints
+no curvature line at all — which means *not measured*, never *stable*; and the released leg
+spends the **same** `max_iter` budget, so a release near the end of one is reported as a run
+that did not converge.
 
 ⚠ A system with a symmetry-breaking instability puts the *unconstrained* optimizer on a ridge,
 where runs of identical arithmetic can fall either way. Running constrained — and letting the
@@ -175,11 +180,11 @@ also what makes such a calculation reproducible.
 
 ## The state average
 
-State averaging is **imposed where the RDMs are built** ([ci](ci.md#the-sigma-vector)),
-because nothing downstream can recover it: weights equalized inside every degenerate block,
-a count that splits a block refused, and the *same* equalized weights producing the
-reported state-averaged energy. Around that gate sit the diagnostics, because the gate
-alone cannot see a near-degenerate manifold cut in half:
+State averaging is **imposed where the RDMs are built** ([ci](ci.md#the-sigma-vector)), because
+nothing downstream can recover it: weights equalized inside every degenerate block, a count that
+splits a Kramers pair refused, and the *same* equalized weights producing the reported
+state-averaged energy. Around that gate sit the diagnostics, because the gate alone cannot see a
+near-degenerate manifold cut in half:
 
 - **The boundary-gap diagnostic** solves a few roots the average does *not* use — with the
   eigensolver's generic starting vectors in front of the warm start, since it asks for more

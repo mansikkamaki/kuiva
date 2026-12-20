@@ -19,11 +19,12 @@ $`n_1 \ldots n_k`$,
 \chi(g_j) = e^{2\pi i\, m_j / n_j}, \qquad m_j \in [0, n_j),
 ```
 
-so **a label is a tuple of integers with per-component moduli**: composition is
-componentwise addition modulo $`n_j`$, and complex conjugation — what time reversal does to a
-character — is componentwise negation. A determinant's label is the group sum of its
-occupied spinors' labels, and the Hamiltonian is exactly block-diagonal over the sectors
-whenever the orbitals are symmetry-pure (checked at every solve, never assumed).
+so **a label is a tuple of integers with per-component moduli**: composition is componentwise
+addition modulo $`n_j`$, and complex conjugation — what time reversal does to a character — is
+componentwise negation. A determinant's label is the group sum of its occupied spinors' labels,
+and the Hamiltonian is exactly block-diagonal over the sectors whenever the orbitals are
+symmetry-pure (checked at every solve that selects states per irrep; with labels alone the drift
+is measured at convergence and warned about).
 
 ⚠ **The group is the DOUBLE group
 [[65]](../references.md#r65)[[64]](../references.md#r64), and its generators are not the
@@ -40,11 +41,13 @@ two-dimensional fermion irrep would be non-abelian adaptation, which is out of s
 
 Two consequences of the spinor conventions:
 
-- ⚠ **The spin-active generator must be about z** — spin is quantized along z, and a
-  rotation about any other axis mixes the members of a Kramers pair. The molecule is
-  **never reoriented** (that would move the gauge origin and every property operator fixed
-  at ingestion), so a symmetry axis that is not z is reported and **not used**; orienting
-  the input is the fix, and the message says so.
+- ⚠ **The spin-active generator must be about z** — spin is quantized along z, and a rotation
+  about any other axis mixes the members of a Kramers pair. The molecule is **never reoriented**
+  (that would move the gauge origin and every property operator fixed at ingestion), so a
+  symmetry axis that is not z is **not used**. ⚠ `"auto"` does not look for one: it tests
+  $`C_2(z)`$, inversion and $`\sigma(xy)`$ and prints what it found, so a molecule with its axis
+  along x is labelled $`C_1`$. Naming the group instead is refused, with a message saying to
+  orient the input.
 - **Degenerate orbitals are symmetry-adapted, not refused**: the SCF may return any mixture
   of two degenerate orbitals, and a mixture is an eigenvector of nothing. The adapting
   rotation stays inside the degenerate block, so no density, energy or observable changes;
@@ -77,15 +80,23 @@ The second layer names each converged degenerate block by the irreps of the mole
 a theory-fixed dimension — and changes no number: no symmetry-adapted many-particle basis,
 no double-group coupling coefficients, nothing that could grow into adaptation.
 
-- **The character tables are computed, not transcribed.** Stored are only the *generators*
-  as explicit $`(3{\times}3\ \text{spatial}, 2{\times}2\ \text{spin})`$ matrices — correct by
-  inspection — and the group is their closure in $`SO(3) \times SU(2)`$, the double group
-  arising by construction ($`C_2(z)^2 = \bar E`$). Characters follow by the class-sum
-  construction [[68]](../references.md#r68) in Dixon's numerical form
-  [[69]](../references.md#r69); irrep names are assigned by rule
-  [[70]](../references.md#r70) and checked against published tables in the *tests* — where
-  transcription belongs. The group operators on the AO basis are built from real
-  solid-harmonic rotation matrices by recursion [[67]](../references.md#r67).
+⚠ The groups available are the axial ones up to sixfold axes ($`C_1`$, $`C_i`$, $`C_s`$,
+$`C_n`$, $`C_{nh}`$, $`C_{nv}`$, $`D_n`$, $`D_{nh}`$, $`D_{nd}`$), detected in the input frame.
+There are **no cubic groups**: a tetrahedral or octahedral complex is labelled by its largest
+supported subgroup (CH₄ by $`D_{2d}`$), and a linear molecule or an atom by a finite truncation
+(an atom by $`D_{6h}`$), so a level degenerate in the true group may carry several names. The
+layer is switched off, with a warning, in a field of point charges or when the orbital spaces
+are not closed under the group.
+
+- **The character tables are computed, not transcribed.** Stored are only the *generators*, as
+  explicit $`3{\times}3`$ spatial matrices — correct by inspection; the $`2{\times}2`$ spin
+  factor is computed from each, and the group is the closure of the pairs together with
+  $`\bar E`$ in $`O(3) \times SU(2)`$ (so that $`C_2(z)^2 = \bar E`$). Characters follow by the
+  class-sum construction [[68]](../references.md#r68) in Dixon's numerical form
+  [[69]](../references.md#r69); irrep names are assigned by rule [[70]](../references.md#r70)
+  and checked against published tables in the *tests* — where transcription belongs. The group
+  operators on the AO basis are built from real solid-harmonic rotation matrices by recursion
+  [[67]](../references.md#r67).
 - **Three tables print together or the labels are folklore**: the abelian table used in the
   mathematics, the full table used in the labelling, and the **computed** subduction
   between them (each non-abelian irrep decomposed into abelian sectors by the ordinary

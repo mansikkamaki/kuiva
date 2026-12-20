@@ -38,11 +38,12 @@ activates nothing itself. That includes batch jobs: see
 
 `setup.sh` prepares the shell and then gets out of the way. It does three things:
 
-1. **Checks the interpreter on `PATH`** — Python version, NumPy 1.x, SciPy, h5py, the
-   pinned PySCF, a working BLAS — and reports *every* problem it finds at once rather than
-   the first, so fixing an environment is one round trip. The verdict is cached, keyed on a
-   fingerprint of the interpreter, so sourcing it again costs nothing and an upgraded
-   interpreter is re-probed.
+1. **Checks the interpreter on `PATH`** — Python version, NumPy 1.x, SciPy, h5py, PySCF (a
+   version other than the pinned one is noted, not refused), a working BLAS — and reports
+   *every* problem it finds at once rather than the first, so fixing an environment is one round
+   trip. The verdict is cached, keyed on a fingerprint of the interpreter, so sourcing it again
+   costs nothing and an upgraded interpreter is re-probed. It does not check
+   `basis_set_exchange`, which `pip install .` brings in.
 2. **Puts the repository root on `PYTHONPATH`**, so a run uses *this* tree rather than
    whatever copy happens to be installed elsewhere.
 3. **Makes sure a memory limit has been configured**, asking for one exactly once and
@@ -59,7 +60,9 @@ choosing a width silently would make every run's cost figures a property of the 
 Measured-hot kernels have C++ implementations behind the same registry the NumPy ones live
 in, bound through pybind11 [[4]](../references.md#r4); the determinant connection scan has
 one.
-If you have the Intel oneAPI toolchain:
+If you have the Intel oneAPI toolchain (its environment sourced, so `icpx` and `MKLROOT` are
+set), the Python development headers, and pybind11 in the same environment
+(`pip install --no-deps pybind11`):
 
 ```bash
 cd cpp && ./configure && make && make check   # writes kuiva/_native<...>.so, git-ignored

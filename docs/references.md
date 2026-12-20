@@ -107,6 +107,8 @@ data, under `tests/`, not here.
 
 <a id="r32"></a>**[32]** NIST Atomic Spectra Database, National Institute of Standards and Technology, <https://www.nist.gov/pml/atomic-spectra-database> — atomic ground-state configurations, via PySCF's aufbau tables.
 
+<a id="r226"></a>**[226]** J. P. Desclaux, *Comput. Phys. Commun.* **9**, 31 (1975). DOI: [10.1016/0010-4655(75)90054-5](https://doi.org/10.1016/0010-4655(75)90054-5) — the multiconfiguration average from which the fractional-occupation atomic scheme descends.
+
 ## Basis sets
 
 <a id="r33"></a>**[33]** P. Pollak, F. Weigend, *J. Chem. Theory Comput.* **13**, 3696–3705 (2017). DOI: [10.1021/acs.jctc.7b00593](https://doi.org/10.1021/acs.jctc.7b00593) — Karlsruhe x2c-nZVPall DZ/TZ sets (segmented, H–Rn); the `-2c` variants are the default for two-component work.
@@ -155,6 +157,8 @@ data, under `tests/`, not here.
 
 <a id="r54"></a>**[54]** A. T. Amos, G. G. Hall, *Proc. R. Soc. London A* **263**, 483 (1961). DOI: [10.1098/rspa.1961.0175](https://doi.org/10.1098/rspa.1961.0175) — corresponding orbitals / principal angles between orbital subspaces, the invariant a basis projection is judged by.
 
+<a id="r227"></a>**[227]** P.-O. Löwdin, *Adv. Phys.* **5**, 1 (1956). DOI: [10.1080/00018735600101155](https://doi.org/10.1080/00018735600101155) — canonical orthogonalization, here applied to the four-component metric of the atomic solves.
+
 ## Spinor basis, time reversal, and Kramers pairs
 
 <a id="r55"></a>**[55]** H. A. Kramers, *Proc. Amsterdam Acad.* **33**, 959 (1930) — time reversal and Kramers degeneracy.
@@ -170,6 +174,8 @@ data, under `tests/`, not here.
 <a id="r60"></a>**[60]** A. Bunse-Gerstner, R. Byers, V. Mehrmann, *SIAM J. Matrix Anal. Appl.* **13**, 419 (1992). DOI: [10.1137/0613028](https://doi.org/10.1137/0613028) — self-dual (quaternion) Hermitian eigenvalue structure, the Kramers-restricted eigensolver's subspace problem.
 
 <a id="r61"></a>**[61]** P. Pulay, T. P. Hamilton, *J. Chem. Phys.* **88**, 4926 (1988). DOI: [10.1063/1.454704](https://doi.org/10.1063/1.454704) — UHF natural orbitals as an active-space guess.
+
+<a id="r228"></a>**[228]** E. Wigner, *Nachr. Ges. Wiss. Göttingen, Math.-Phys. Kl.* **1932**, 546 (1932) — time reversal and the degeneracy it imposes on an odd-electron system.
 
 ## Broken-symmetry references
 
@@ -277,6 +283,14 @@ data, under `tests/`, not here.
 
 <a id="r108"></a>**[108]** P.-O. Löwdin, *Phys. Rev.* **97**, 1474 (1955). DOI: [10.1103/PhysRev.97.1474](https://doi.org/10.1103/PhysRev.97.1474) — natural orbitals and occupation numbers; also the natural-orbital decomposition the spinor-density analysis performs.
 
+<a id="r218"></a>**[218]** H.-J. Werner, W. Meyer, *J. Chem. Phys.* **73**, 2342 (1980) — the fixed-integral micro-iteration idea, adapted to three-index factors in the second-order orbital step.
+
+<a id="r223"></a>**[223]** A. R. Conn, N. I. M. Gould, P. L. Toint, *Trust-Region Methods*, SIAM (2000) — trust-region globalization and the accept/reject framework of the event-gated driver.
+
+<a id="r224"></a>**[224]** R. G. Carter, *SIAM J. Numer. Anal.* **28**, 251 (1991). DOI: [10.1137/0728014](https://doi.org/10.1137/0728014) — optimization with inexact function information, the framing the event-gated driver borrows from.
+
+<a id="r225"></a>**[225]** A. S. Berahas, R. H. Byrd, J. Nocedal, *SIAM J. Optim.* **29**, 965 (2019). DOI: [10.1137/18M1177718](https://doi.org/10.1137/18M1177718) — the same framing; Kuiva removes the noise by controlling its source rather than modelling it.
+
 ## Orbital entanglement
 
 <a id="r109"></a>**[109]** J. Rissler, R. M. Noack, S. R. White, *Chem. Phys.* **323**, 519 (2006). DOI: [10.1016/j.chemphys.2005.10.018](https://doi.org/10.1016/j.chemphys.2005.10.018) — orbital entanglement entropies and mutual information.
@@ -309,7 +323,7 @@ data, under `tests/`, not here.
 
 <a id="r146"></a>**[146]** C. Angeli, M. Pastore, R. Cimiraglia, *Theor. Chem. Acc.* **117**, 743 (2007). DOI: [10.1007/s00214-006-0207-0](https://doi.org/10.1007/s00214-006-0207-0) — review with the class-by-class working equations. ⚠ Every published equation is spin-free and real; the ones Kuiva implements were **re-derived in spinor second quantization** for a complex two-component Hamiltonian with 4-fold integral symmetry only, and the method page states them in that form.
 
-<a id="r147"></a>**[147]** K. Kollmar, K. Sivalingam, Y. Guo, F. Neese, *J. Chem. Phys.* **155**, 234104 (2021). DOI: [10.1063/5.0072129](https://doi.org/10.1063/5.0072129) — avoiding the stored four-particle density matrix in NEVPT2. Kuiva goes one step further and contracts the integrals into one perturber vector per external label, so no rank-3 or rank-4 object is formed at all.
+<a id="r147"></a>**[147]** K. Kollmar, K. Sivalingam, Y. Guo, F. Neese, *J. Chem. Phys.* **155**, 234104 (2021). DOI: [10.1063/5.0072129](https://doi.org/10.1063/5.0072129) — avoiding the stored four-particle density matrix in NEVPT2. Kuiva goes one step further and contracts, for the two single-external classes, the integrals into one perturber vector per external label, so no 3- or 4-RDM is formed at all.
 
 <a id="r148"></a>**[148]** B. O. Roos, K. Andersson, *Chem. Phys. Lett.* **245**, 215 (1995). DOI: [10.1016/0009-2614(95)01010-7](https://doi.org/10.1016/0009-2614(95)01010-7) — the real level shift for intruder states.
 
@@ -325,6 +339,10 @@ data, under `tests/`, not here.
 
 
 ## Population analysis and orbital files
+
+<a id="r221"></a>**[221]** A. E. Reed, R. B. Weinstock, F. Weinhold, *J. Chem. Phys.* **83**, 735 (1985) — natural population analysis: the occupancy weighting and the occupied/virtual separation the atomic-reference charges borrow.
+
+<a id="r222"></a>**[222]** Q. Sun, G. K.-L. Chan, *J. Chem. Theory Comput.* **10**, 3784 (2014) — meta-Löwdin populations in a minimal reference set orthogonalized first.
 
 <a id="r174"></a>**[174]** I. Mayer, *Chem. Phys. Lett.* **393**, 209 (2004). DOI: [10.1016/j.cplett.2004.06.031](https://doi.org/10.1016/j.cplett.2004.06.031) — basis-set dependence of Mulliken and Löwdin partitions; why a charge from either compares like with like and is not a physical oxidation state.
 
@@ -381,3 +399,11 @@ data, under `tests/`, not here.
 <a id="r195"></a>**[195]** Å. Björck, *BIT* **7**, 1 (1967). DOI: [10.1007/BF01934122](https://doi.org/10.1007/BF01934122) — re-orthogonalized modified Gram–Schmidt.
 
 <a id="r215"></a>**[215]** B. N. Parlett, *The Symmetric Eigenvalue Problem*, SIAM Classics in Applied Mathematics 20 (1998), ch. 10–11 — the Rayleigh–Ritz interlacing argument behind "a converged subspace with a component on every eigenvector cannot skip a lower eigenvalue", which is why an energy window's witness roots are asked for with generic starting vectors.
+
+<a id="r219"></a>**[219]** J. T. Daly, *Future Gener. Comput. Syst.* **22**, 303 (2006). DOI: [10.1016/j.future.2004.11.016](https://doi.org/10.1016/j.future.2004.11.016) — the checkpoint-interval cost model; Kuiva answers the same question empirically, from measured write costs.
+
+<a id="r220"></a>**[220]** J. W. Young, *Commun. ACM* **17**, 530 (1974). DOI: [10.1145/361147.361115](https://doi.org/10.1145/361147.361115) — the first-order optimum checkpoint interval.
+
+<a id="r216"></a>**[216]** R. Seeger, J. A. Pople, *J. Chem. Phys.* **66**, 3045 (1977). DOI: [10.1063/1.434318](https://doi.org/10.1063/1.434318) — SCF stability conditions: the internal-stability check that open shells get by default.
+
+<a id="r217"></a>**[217]** Q. Sun, *Co-iterative augmented Hessian method for orbital optimization*, arXiv:[1610.08423](https://arxiv.org/abs/1610.08423) (2016) — the second-order SCF solver behind `second_order=True`, used through PySCF.
