@@ -224,10 +224,12 @@ def test_ingestion_is_pyscf_free(he_conv):
     assert he_conv.mo_coeff.dtype == np.float64      # scalar guess is real
 
 
-@pytest.mark.slow          # ~30 s: over the suite's "few seconds" timing guard
+@pytest.mark.slow          # ~1 min: over the suite's "few seconds" timing guard
 def test_mixed_basis_molecule():
     # Karlsruhe on a light atom + Peterson on U: both X2C, must pass consistency and run.
     mol = Molecule([("U", (0.0, 0.0, 0.0)), ("O", (0.0, 0.0, 1.8))],
                    basis={"U": "cc-pVDZ-X2C", "O": "x2c-SVPall-2c"}, spin=2)
-    d = run_scalar_x2c(mol, fitting="conventional")
+    # screening="none": the subject is the basis-consistency check and the SCF; the default
+    # two-electron SOC would add a four-component U(3+) atomic solve worth hours on a cold cache.
+    d = run_scalar_x2c(mol, fitting="conventional", screening="none")
     assert d.converged

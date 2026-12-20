@@ -247,6 +247,16 @@ class System:
 
         Consume it through :func:`character_selection`, never by rebuilding the argument, and
         check the result against :data:`EXPERIMENTAL_SPLITTING_CM` where that is defined.
+    active_axial : str
+        ``"sigma"`` selects the active orbitals by **symmetry about the bond axis** instead of
+        by count: the ``nelecas/2`` highest doubly occupied and the ``ncas - nelecas/2`` lowest
+        empty orbitals that are sigma (no weight on any AO with ``m != 0`` about ``z``). For a
+        linear closed-shell molecule only; consumed through :func:`axial_frontier_mos`.
+
+        ⚠ **A frontier window is not a sigma/sigma* space whenever a pi shell lies between
+        the two.** HI's HOMO is the iodine 5p pi lone pair, a degenerate pair, so the window
+        ``[ncore, ncore + 2)`` holds one pi orbital and sigma*: the wrong space, and a split
+        degenerate group whose basis is roundoff's choice.
     nroots : dict
         ``{multiplicity: n_roots}`` for the state-averaged calculation; multiplicity is
         2S+1. The counts are the *complete* spin-free manifolds of the active space, which
@@ -293,6 +303,7 @@ class System:
     nelecas: int
     active_l: str = ""
     active_skip_pairs: int = 0
+    active_axial: str = ""
     nroots: Dict[int, int] = field(default_factory=lambda: {1: 1})
     soc_states_override: Optional[int] = None
     scalar_nroots: Optional[Dict[int, int]] = None
@@ -368,9 +379,11 @@ SYSTEMS: Tuple[System, ...] = (
     System(
         key="hi", label="HI", atoms=_diatomic("H", "I", 1.609), charge=0, spin=0,
         basis="x2c-SVPall-2c", basis_matched="ano-rcc-vdzp",
-        ncas=2, nelecas=2, active_l="",
+        ncas=2, nelecas=2, active_l="", active_axial="sigma",
         geom_note="r(H-I) = 1.609 A, experimental r_e (Huber & Herzberg 1979)",
-        physics_note="light-heavy bond; molecular sigma/sigma* CAS at minimal cost",
+        physics_note="light-heavy bond; molecular sigma/sigma* CAS at minimal cost. The "
+                     "iodine 5p pi lone pair lies between sigma and sigma*, so the space is "
+                     "selected by axial symmetry, not as a frontier window",
     ),
     System(
         key="bi", label="Bi", atoms=_atom("Bi"), charge=0, spin=3,
@@ -435,6 +448,19 @@ SYSTEMS: Tuple[System, ...] = (
         geom_note="r(Tl-H) = 1.872 A, experimental r_e (Huber & Herzberg 1979)",
         physics_note="molecular heavy diatomic; sigma, sigma* and the Tl 6p pi orbitals give "
                      "strongly SOC-split Pi states - the classic two-component benchmark",
+    ),
+    System(
+        key="tlh_sigma", label="TlH (sigma/sigma*)", atoms=_diatomic("Tl", "H", 1.872),
+        charge=0, spin=0,
+        basis="x2c-SVPall-2c", basis_matched="ano-rcc-vdzp",
+        ncas=2, nelecas=2, active_l="", active_axial="sigma",
+        geom_note="r(Tl-H) = 1.872 A, experimental r_e (Huber & Herzberg 1979)",
+        physics_note="the SOC-on SC-NEVPT2 brute-force system (nevpt2_uncontracted.py): a "
+                     "sigma/sigma* CAS(2,2) by axial symmetry, whose highest inactive Kramers "
+                     "pair (Tl 6s, Omega = 1/2) and lowest virtual one (Tl 6p pi_1/2) leave "
+                     "every one of the eight classes symmetry-allowed in eight retained "
+                     "spinors. HI cannot: its highest inactive pair is the I 5p pi_3/2 lone "
+                     "pair, which zeroes Si and Srsi",
     ),
     System(
         key="ce3p", label="Ce(3+)", atoms=_atom("Ce"), charge=3, spin=1,
@@ -595,7 +621,10 @@ SYSTEMS: Tuple[System, ...] = (
                      "comes from its reference state; and the neutral-Ti default reference "
                      "is refused for that, so configuration= states both ions. The ground "
                      "manifold is the 24-fold product of Ti 2D3/2 and Ce 2F5/2, split by a "
-                     "few cm^-1 by each ion's charge acting on the other",
+                     "few cm^-1 by each ion's charge acting on the other. ⚠ That ROHF is a "
+                     "SADDLE, 0.87 Eh above the minimum (where each shell holds its electron "
+                     "and is polarized), kept on purpose; roundoff decides whether the solver "
+                     "stays on it, so the tests skip rather than fail when it does not",
     ),
     System(
         key="ti2cl6_far", label="Ti2Cl6 (25 A)", atoms=_ti2cl6_far(25.0), charge=0, spin=0,
@@ -623,6 +652,46 @@ EXPERIMENTAL_SPLITTING_CM: Dict[str, float] = {
     "b": 33.0, "al": 112.0, "ga": 826.0, "in": 2213.0, "tl": 7793.0,
 }
 
+
+
+#: Largest |coefficient| on an ``m != 0`` AO, relative to the orbital's largest, for an
+#: orbital to count as sigma. A sigma orbital of a linear molecule has exactly none (it is
+#: non-degenerate, so nothing of another irrep can mix in); this is a roundoff allowance.
+AXIAL_PURITY_TOL = 1e-8
+
+
+def axial_frontier_mos(system: System, ao_m, mo_coeff, n_doubly_occupied: int) -> List[int]:
+    """The active scalar MOs of an ``active_axial="sigma"`` system, in ascending order.
+
+    ``ao_m`` is the per-AO magnetic quantum number (``AOLayout.ao_m``) and ``mo_coeff`` the
+    ``(nao, nmo)`` AO coefficients, so both the PySCF generator and the Kuiva side select
+    through this one function. Refused unless the molecule lies on the ``z`` axis and is a
+    closed shell, and unless enough sigma orbitals exist on both sides of the Fermi level.
+    """
+    import numpy as np
+
+    if system.active_axial != "sigma":
+        raise ValueError("{}: active_axial is {!r}; only 'sigma' is defined"
+                         .format(system.key, system.active_axial))
+    if system.spin != 0 or system.nelecas % 2:
+        raise ValueError("{}: the axial selection is for closed shells".format(system.key))
+    if any(abs(x) > 1e-12 or abs(y) > 1e-12 for _, (x, y, _z) in system.atoms):
+        raise ValueError("{}: the axial selection needs the molecule on the z axis"
+                         .format(system.key))
+    n_occ_take = system.nelecas // 2
+    n_vir_take = system.ncas - n_occ_take
+    coeff = np.asarray(mo_coeff)
+    off_axis = np.asarray(ao_m) != 0
+    purity = (np.max(np.abs(coeff[off_axis, :]), axis=0)
+              / np.max(np.abs(coeff), axis=0))
+    sigma = np.flatnonzero(purity < AXIAL_PURITY_TOL)
+    occ = sigma[sigma < n_doubly_occupied]
+    vir = sigma[sigma >= n_doubly_occupied]
+    if occ.size < n_occ_take or vir.size < n_vir_take:
+        raise ValueError("{}: {} occupied and {} empty sigma orbitals, need {} and {}"
+                         .format(system.key, occ.size, vir.size, n_occ_take, n_vir_take))
+    chosen = list(occ[occ.size - n_occ_take:]) + list(vir[:n_vir_take])
+    return sorted(int(i) for i in chosen)
 
 
 def character_selection(system: System, *, centres=None) -> Dict:

@@ -980,17 +980,17 @@
     "hi/ano-rcc-vdzp": {
       "active_l": "",
       "active_mo_indices": [
-        26,
+        24,
         27
       ],
       "basis": "ano-rcc-vdzp",
       "casscf_converged": true,
       "charge": 0,
-      "e_casscf_avg": -7113.251437814273,
+      "e_casscf_avg": -7113.263762532493,
       "e_nuc": 17.430946040248603,
-      "e_scf": -7113.245807229665,
+      "e_scf": -7113.24580723021,
       "e_states": [
-        -7113.251437814273
+        -7113.263762532493
       ],
       "e_states_rel_cm": [
         0.0
@@ -1004,47 +1004,48 @@
       "nevpt2": {
         "1": [
           {
-            "e_casci": -7113.251437814277,
-            "e_corr": -0.5232512782841103,
-            "e_total": -7113.774689092561,
+            "e_casci": -7113.263762532495,
+            "e_corr": -0.5143037213899232,
+            "e_total": -7113.778066253885,
             "root": 0
           }
         ]
       },
-      "nevpt2_seconds": 0.13,
+      "nevpt2_seconds": 0.1,
       "nroots": {
         "1": 1
       },
       "resources": {
-        "cpu_seconds": 22.0,
-        "effective_cores": 6.55,
+        "cpu_seconds": 10.1,
+        "effective_cores": 3.67,
         "idle_injected_seconds": 0.0,
         "n_cpus": 8,
         "powerclamp_end": 0,
-        "temp_end_c": 63.0,
-        "temp_start_c": 60.0,
+        "temp_end_c": 65.0,
+        "temp_start_c": 61.0,
         "thermally_throttled": false,
         "throttle_fraction": 0.0,
-        "wall_seconds": 3.4
+        "wall_seconds": 2.8
       },
       "scf_converged": true,
-      "seconds": 3.34,
+      "scf_second_order": false,
+      "seconds": 2.75,
       "spin": 0
     },
     "hi/x2c-SVPall-2c": {
       "active_l": "",
       "active_mo_indices": [
-        26,
+        24,
         27
       ],
       "basis": "x2c-SVPall-2c",
       "casscf_converged": true,
       "charge": 0,
-      "e_casscf_avg": -7112.691889787335,
+      "e_casscf_avg": -7112.703871394691,
       "e_nuc": 17.430946040248603,
-      "e_scf": -7112.685646208849,
+      "e_scf": -7112.685646208786,
       "e_states": [
-        -7112.691889787335
+        -7112.703871394691
       ],
       "e_states_rel_cm": [
         0.0
@@ -1058,31 +1059,32 @@
       "nevpt2": {
         "1": [
           {
-            "e_casci": -7112.691889787337,
-            "e_corr": -0.458526082103143,
-            "e_total": -7113.15041586944,
+            "e_casci": -7112.7038713946895,
+            "e_corr": -0.44935128500104254,
+            "e_total": -7113.153222679691,
             "root": 0
           }
         ]
       },
-      "nevpt2_seconds": 0.11,
+      "nevpt2_seconds": 0.08,
       "nroots": {
         "1": 1
       },
       "resources": {
-        "cpu_seconds": 14.2,
-        "effective_cores": 7.17,
+        "cpu_seconds": 6.1,
+        "effective_cores": 3.61,
         "idle_injected_seconds": 0.0,
         "n_cpus": 8,
         "powerclamp_end": 0,
-        "temp_end_c": 61.0,
-        "temp_start_c": 57.0,
+        "temp_end_c": 62.0,
+        "temp_start_c": 59.0,
         "thermally_throttled": false,
         "throttle_fraction": 0.0,
-        "wall_seconds": 2.0
+        "wall_seconds": 1.7
       },
       "scf_converged": true,
-      "seconds": 1.96,
+      "scf_second_order": false,
+      "seconds": 1.66,
       "spin": 0
     },
     "ne/ano-rcc-vdzp": {
@@ -2393,6 +2395,116 @@
       },
       "scf_converged": true,
       "seconds": 9.87,
+      "spin": 0
+    },
+    "tlh_sigma/ano-rcc-vdzp": {
+      "active_l": "",
+      "active_mo_indices": [
+        40,
+        43
+      ],
+      "basis": "ano-rcc-vdzp",
+      "casscf_converged": true,
+      "charge": 0,
+      "e_casscf_avg": -20248.002058231923,
+      "e_nuc": 22.897090857115383,
+      "e_scf": -20247.98471574948,
+      "e_states": [
+        -20248.002058231923
+      ],
+      "e_states_rel_cm": [
+        0.0
+      ],
+      "key": "tlh_sigma",
+      "label": "TlH (sigma/sigma*)",
+      "nao": 73,
+      "ncas": 2,
+      "nelecas": 2,
+      "nelectron": 82,
+      "nevpt2": {
+        "1": [
+          {
+            "e_casci": -20248.00205823193,
+            "e_corr": -0.6338263134877423,
+            "e_total": -20248.63588454542,
+            "root": 0
+          }
+        ]
+      },
+      "nevpt2_seconds": 0.3,
+      "nroots": {
+        "1": 1
+      },
+      "resources": {
+        "cpu_seconds": 48.2,
+        "effective_cores": 3.35,
+        "idle_injected_seconds": 0.0,
+        "n_cpus": 8,
+        "powerclamp_end": 0,
+        "temp_end_c": 73.0,
+        "temp_start_c": 67.0,
+        "thermally_throttled": false,
+        "throttle_fraction": 0.0,
+        "wall_seconds": 14.4
+      },
+      "scf_converged": true,
+      "scf_second_order": false,
+      "seconds": 14.38,
+      "spin": 0
+    },
+    "tlh_sigma/x2c-SVPall-2c": {
+      "active_l": "",
+      "active_mo_indices": [
+        40,
+        43
+      ],
+      "basis": "x2c-SVPall-2c",
+      "casscf_converged": true,
+      "charge": 0,
+      "e_casscf_avg": -20246.815750968854,
+      "e_nuc": 22.897090857115383,
+      "e_scf": -20246.79947206433,
+      "e_states": [
+        -20246.815750968854
+      ],
+      "e_states_rel_cm": [
+        0.0
+      ],
+      "key": "tlh_sigma",
+      "label": "TlH (sigma/sigma*)",
+      "nao": 94,
+      "ncas": 2,
+      "nelecas": 2,
+      "nelectron": 82,
+      "nevpt2": {
+        "1": [
+          {
+            "e_casci": -20246.815750968854,
+            "e_corr": -0.9201990200032103,
+            "e_total": -20247.735949988855,
+            "root": 0
+          }
+        ]
+      },
+      "nevpt2_seconds": 0.33,
+      "nroots": {
+        "1": 1
+      },
+      "resources": {
+        "cpu_seconds": 26.3,
+        "effective_cores": 3.68,
+        "idle_injected_seconds": 0.0,
+        "n_cpus": 8,
+        "powerclamp_end": 0,
+        "temp_end_c": 68.0,
+        "temp_start_c": 64.0,
+        "thermally_throttled": false,
+        "throttle_fraction": 0.0,
+        "wall_seconds": 7.2
+      },
+      "scf_converged": true,
+      "scf_second_order": false,
+      "seconds": 7.14,
       "spin": 0
     },
     "yb3p/ano-rcc-vdzp": {

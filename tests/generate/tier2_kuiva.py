@@ -126,7 +126,8 @@ def active_space_kwargs(system: sysdef.System, reference) -> Dict:
     """How this system's active space is stated to :func:`kuiva.interface.api.casscf`.
 
     ``active_l`` set -> **by character** (the only statement an independent
-    implementation can reproduce). Otherwise the frontier spinor window, which is the spinor
+    implementation can reproduce). ``active_axial`` set -> the Kramers pairs of the scalar
+    MOs :func:`systems.axial_frontier_mos` picks. Otherwise the frontier spinor window, which is the spinor
     equivalent of ``tier1_pyscf.select_active``'s ``[ncore, ncore + ncas)``: with
     ``n_inactive = nelec_total - nelecas`` spinors below it, the window is
     ``[n_inactive, n_inactive + 2*ncas)``.
@@ -144,6 +145,14 @@ def active_space_kwargs(system: sysdef.System, reference) -> Dict:
         centres = [i for i, (sym, _) in enumerate(system.atoms) if sym == element]
         return dict(character=(centres, system.active_l),
                     n_active=n_active_spinor, n_active_elec=system.nelecas)
+    if system.active_axial:
+        # The same orbitals the PySCF side selects, through the same function: each scalar MO
+        # p becomes the Kramers pair (2p, 2p+1).
+        mos = sysdef.axial_frontier_mos(system, reference.ao_layout.ao_m,
+                                        reference.data.mo_coeff,
+                                        reference.data.nelec_total // 2)
+        return dict(active=[s for p in mos for s in (2 * p, 2 * p + 1)],
+                    n_active_elec=system.nelecas)
     n_inactive = reference.data.nelec_total - system.nelecas
     if n_inactive % 2:
         raise ValueError("{}: {} electrons with {} active leaves an odd inactive count"

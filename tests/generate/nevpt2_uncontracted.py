@@ -39,16 +39,24 @@ would agree with nothing here.
 
 The system
 ----------
-``systems.hi`` — HI at its experimental ``r_e`` in the project default basis, sigma/sigma* CAS,
-SOC ingested and **screening off** (the correction changes no scalar quantity and costs a
-four-component atomic solve for iodine; what is under test is the perturbation algebra, not the
-Hamiltonian). The retained window is the highest occupied Kramers pair, the four active
-spinors, and the lowest virtual Kramers pair. Iodine's 5p spin-orbit splitting is thousands of
-cm^-1, so the retained integrals are genuinely complex — which is what makes this a SOC-on
-check rather than a complex-arithmetic formality. The measured imaginary weight is recorded in
-the file so that a later reader can see it was not a rounding-level effect.
+``systems.tlh_sigma`` — TlH at its experimental ``r_e`` in the project default basis, a
+sigma/sigma* CAS(2,2) selected by axial symmetry (``systems.axial_frontier_mos``), SOC ingested
+and **screening off** (the correction changes no scalar quantity and costs a four-component
+atomic solve for thallium; what is under test is the perturbation algebra, not the
+Hamiltonian). The retained window is the highest pseudo-canonical inactive Kramers pair (Tl 6s,
+Omega = 1/2), the four active spinors, and the lowest virtual Kramers pair (Tl 6p pi_1/2).
+Thallium's 6p spin-orbit splitting is thousands of cm^-1, so the retained integrals are
+genuinely complex — which is what makes this a SOC-on check rather than a complex-arithmetic
+formality. The measured imaginary weight is recorded in the file so that a later reader can see
+it was not a rounding-level effect.
 
-Cost: seconds. Usage::
+⚠ **Every retained pair has Omega = 1/2, and that is why the system is TlH and not HI.** With
+eight spinors the reference keeps exactly one core pair. HI's highest inactive pair is the
+iodine 5p pi_3/2 lone pair, which lies between sigma and sigma*, and a perturber with a single
+pi_3/2 hole over a sigma active space has the wrong total Omega: Si and Srsi come out zero by
+symmetry and the check would compare 0 with 1e-21 on a quarter of its classes.
+
+Cost: under a minute. Usage::
 
     python tests/generate/nevpt2_uncontracted.py            # regenerate the committed file
     python tests/generate/nevpt2_uncontracted.py --check    # recompute and compare, write nothing
@@ -116,7 +124,7 @@ def thresholds(eps_inactive: np.ndarray, eps_virtual: np.ndarray):
     return frozen, deleted
 
 
-def build(system_key: str = "hi", *, memory_gb: float = MEMORY_GB) -> Dict:
+def build(system_key: str = "tlh_sigma", *, memory_gb: float = MEMORY_GB) -> Dict:
     """Run both sides and return the record."""
     from kuiva.interface import api
     from kuiva.mcscf.orbopt import CASIntegrals, OrbitalSpaces
@@ -133,21 +141,15 @@ def build(system_key: str = "hi", *, memory_gb: float = MEMORY_GB) -> Dict:
     reference = api.spinor_reference(molecule, memory_gb=memory_gb, screening="none")
     coeff = reference.spinors_in_ao()
     h_ao = reference.h_one_electron()
-    n_active = 2 * system.ncas
-    n_inactive = reference.data.nelec_total - system.nelecas
-    if n_inactive % 2:
-        raise SystemExit("an odd inactive spinor count would split a Kramers pair")
-    spaces = OrbitalSpaces.from_counts(n_inactive, n_active, reference.nspinor)
-
-    # ⚠ The counted window cuts a degenerate group on HI: its HOMO is the iodine 5p pi lone
-    # pair, so the window holds one member of the pair and leaves the other inactive. The
-    # committed reference was generated on this space and the cut is allowed explicitly; any
-    # rotation inside the pair is a rotation about the bond axis (spin included), which maps
-    # the active space onto an equivalent one, so the CASCI and both NEVPT2 sides are
-    # invariant under the choice roundoff makes.
-    cas = api.casci(reference, active=list(range(n_inactive, n_inactive + n_active)),
-                    n_active_elec=system.nelecas, n_states=2, report=False,
-                    allow_degenerate_cut=True)
+    # The active space as the system states it (sigma/sigma* by axial symmetry for HI),
+    # through the same selector the Tier-2 Kuiva generator uses, and checked like any other
+    # selection for keeping degenerate groups whole.
+    import tier2_kuiva
+    space = api.active_space_for(reference,
+                                 **tier2_kuiva.active_space_kwargs(system, reference))
+    spaces = space.spaces
+    n_active = spaces.n_active
+    cas = api.casci(reference, active=space, n_states=2, report=False)
     gap_cm = float((cas.energies[1] - cas.energies[0]) * 219474.6313632)
     if gap_cm < 100.0:
         raise SystemExit("the CAS ground state is degenerate to {:.3f} cm^-1, so the two codes "
@@ -271,7 +273,7 @@ def report(record: Dict) -> float:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--system", default="hi")
+    parser.add_argument("--system", default="tlh_sigma")
     parser.add_argument("--memory-gb", type=float, default=MEMORY_GB)
     parser.add_argument("--check", action="store_true",
                         help="recompute and compare against the committed file; write nothing")

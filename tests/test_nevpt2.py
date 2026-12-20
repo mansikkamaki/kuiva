@@ -1001,7 +1001,7 @@ def test_e2_is_size_consistent_on_a_non_interacting_pair():
 def test_every_class_matches_the_uncontracted_reference_with_soc_on():
     """⚠ The only like-for-like check of the SOC-on algebra that exists.
 
-    ``tests/reference/nevpt2_uncontracted.json`` holds HI's eight class energies as computed by
+    ``tests/reference/nevpt2_uncontracted.json`` holds TlH's eight class energies as computed by
     explicit projection over a Fock space of the eight retained spinors — dense ladder
     operators, ``H_D`` as a matrix, no NEVPT2 formula anywhere — from integrals that came
     through the front end with ``with_soc=True``. The stored ``eri_imaginary_over_real`` says
@@ -1034,7 +1034,14 @@ def test_every_class_matches_the_uncontracted_reference_with_soc_on():
 @pytest.mark.slow
 def test_the_soc_on_reference_still_reproduces_itself():
     """Re-run the generator and compare against what it committed (a stored reference that
-    is never regenerated is a number nobody can defend)."""
+    is never regenerated is a number nobody can defend).
+
+    ⚠ **The absolute floor is the front end's roundoff, not a tolerance on the method.** A
+    fresh run at another thread count moves TlH's class energies by up to 2.4e-10 Eh (5e-7
+    relative on the smallest class), while Kuiva and the brute-force side of one run agree to
+    1e-13 — the difference enters with the orbitals, from a total energy of -2e4 Eh, and a
+    tighter SCF does not reduce it (measured). 1e-9 Eh is 2e-4 cm^-1.
+    """
     import sys
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent / "generate"))
     import json
@@ -1047,9 +1054,10 @@ def test_the_soc_on_reference_still_reproduces_itself():
          / "reference/nevpt2_uncontracted.json").read_text())
     fresh = gen.build(stored["key"])
     for name, entry in stored["classes"].items():
-        assert fresh["classes"][name]["energy"] == pytest.approx(entry["energy"], rel=1e-9), name
+        assert fresh["classes"][name]["energy"] == pytest.approx(
+            entry["energy"], rel=1e-9, abs=1e-9), name
         assert fresh["classes"][name]["energy_kuiva"] == pytest.approx(
-            entry["energy_kuiva"], rel=1e-9), name
+            entry["energy_kuiva"], rel=1e-9, abs=1e-9), name
 
 
 # --- the multiplet-splitting diagnosis: M1, M2 and the C1 reporting discipline -------------

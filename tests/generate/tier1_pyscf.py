@@ -120,7 +120,9 @@ def select_active(mol, mo: np.ndarray, mo_energy: np.ndarray,
 
     With ``active_l == ""`` the frontier window ``[ncore, ncore+ncas)`` is taken, which is
     unambiguous whenever the active shell *is* the frontier shell (Ne, Zn(2+) 3d^10,
-    Bi 6p^3, and the sigma/sigma* CAS of HI and TlH).
+    Bi 6p^3, TlH). With ``active_axial`` set the orbitals are chosen by symmetry about the
+    bond axis (:func:`systems.axial_frontier_mos`) — HI, whose pi lone pair lies between
+    sigma and sigma*, so a frontier window there would hold one pi orbital and sigma*.
 
     Otherwise the rule is **"the lowest-lying orbitals of angular-momentum-``active_l``
     character"**, within a window around the frontier. Two filters, because either alone
@@ -135,6 +137,10 @@ def select_active(mol, mo: np.ndarray, mo_energy: np.ndarray,
     cleanly, and it is a statement about the physics rather than about PySCF's ordering.
     """
     ncore = (mol.nelectron - system.nelecas) // 2
+    if system.active_axial:
+        from kuiva.interface.pyscf_bridge import ao_layout
+        return sysdef.axial_frontier_mos(system, ao_layout(mol).ao_m, mo,
+                                         mol.nelectron // 2)
     if not system.active_l:
         return list(range(ncore, ncore + system.ncas))
     nmo = mo.shape[1]

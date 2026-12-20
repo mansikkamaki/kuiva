@@ -1,84 +1,84 @@
 {
  "basis": "x2c-SVPall-2c",
- "cas_gap_cm": 45258.77398753091,
- "cholesky_naux": 468,
+ "cas_gap_cm": 45476.2846474294,
+ "cholesky_naux": 880,
  "cholesky_orbit_complete": true,
  "cholesky_tol": 1e-08,
  "classes": {
   "Si": {
-   "energy": -0.00013430760424929712,
-   "energy_kuiva": -0.0001343076042492779,
-   "energy_uncontracted": -0.0001343319854337982,
-   "norm": 6.55490619184853e-05,
-   "norm_kuiva": 6.554906191847975e-05
+   "energy": -0.000392889127927777,
+   "energy_kuiva": -0.0003928891279276001,
+   "energy_uncontracted": -0.0003951116101524822,
+   "norm": 0.0003438843040056947,
+   "norm_kuiva": 0.0003438843040055832
   },
   "Sij": {
-   "energy": -0.000163390940980361,
-   "energy_kuiva": -0.0001633909409803554,
-   "energy_uncontracted": -0.00016339094098036095,
-   "norm": 0.00021195145366064246,
-   "norm_kuiva": 0.0002119514536606448
+   "energy": -0.000151631931201453,
+   "energy_kuiva": -0.00015163193120146262,
+   "energy_uncontracted": -0.00015163193120145297,
+   "norm": 0.00023407602511823188,
+   "norm_kuiva": 0.000234076025118261
   },
   "Sijr": {
-   "energy": -0.00010160824601056219,
-   "energy_kuiva": -0.0001016082460105598,
-   "energy_uncontracted": -0.00010160835793823369,
-   "norm": 0.00012618197591751515,
-   "norm_kuiva": 0.0001261819759175152
+   "energy": -2.679526999877296e-06,
+   "energy_kuiva": -2.6795269998771248e-06,
+   "energy_uncontracted": -2.6795457795283653e-06,
+   "norm": 3.1581091162900113e-06,
+   "norm_kuiva": 3.1581091162899147e-06
   },
   "Sijrs": {
-   "energy": -0.00037042897522512484,
-   "energy_kuiva": -0.0003704289752251249,
-   "energy_uncontracted": -0.00037042897522512484,
-   "norm": 0.0005586390400624423,
-   "norm_kuiva": 0.0005586390400624423
+   "energy": -0.0015648649874297068,
+   "energy_kuiva": -0.0015648649874297075,
+   "energy_uncontracted": -0.0015648649874297068,
+   "norm": 0.0016045500034115405,
+   "norm_kuiva": 0.0016045500034115405
   },
   "Sir": {
-   "energy": -9.560183225386247e-07,
-   "energy_kuiva": -9.56018322543147e-07,
-   "energy_uncontracted": -9.582251248046117e-07,
-   "norm": 7.268064929190971e-07,
-   "norm_kuiva": 7.268064929225073e-07
+   "energy": -7.189323991349543e-05,
+   "energy_kuiva": -7.189323991352287e-05,
+   "energy_uncontracted": -7.325289028888688e-05,
+   "norm": 3.939831900029804e-05,
+   "norm_kuiva": 3.939831900031258e-05
   },
   "Sr": {
-   "energy": -0.00013863602892163945,
-   "energy_kuiva": -0.0001386360289216609,
-   "energy_uncontracted": -0.00013893684048394285,
-   "norm": 0.00015042092352674115,
-   "norm_kuiva": 0.0001504209235267727
+   "energy": -0.00224607300473488,
+   "energy_kuiva": -0.002246073004735754,
+   "energy_uncontracted": -0.002248530194421459,
+   "norm": 0.0006626722146017461,
+   "norm_kuiva": 0.0006626722146019738
   },
   "Srs": {
-   "energy": -0.00028482629048545135,
-   "energy_kuiva": -0.0002848262904854462,
-   "energy_uncontracted": -0.00028482629048545135,
-   "norm": 0.0005436809000914604,
-   "norm_kuiva": 0.0005436809000914621
+   "energy": -0.00032195179568687246,
+   "energy_kuiva": -0.00032195179568688477,
+   "energy_uncontracted": -0.00032195179568687246,
+   "norm": 0.00029418433313964083,
+   "norm_kuiva": 0.000294184333139642
   },
   "Srsi": {
-   "energy": -4.2981843890720513e-10,
-   "energy_kuiva": -4.298184389072144e-10,
-   "energy_uncontracted": -4.2988961119136e-10,
-   "norm": 6.497423902020464e-10,
-   "norm_kuiva": 6.497423902020689e-10
+   "energy": -0.0007841388641626682,
+   "energy_kuiva": -0.000784138864162665,
+   "energy_uncontracted": -0.0007873828429599963,
+   "norm": 0.0006420698247757246,
+   "norm_kuiva": 0.0006420698247757088
   }
  },
- "cpu_seconds": 9.472864061000001,
- "deleted_virtual_threshold": 0.4183704682941515,
- "dyall_residual": 1.5164640665995823e-16,
- "e2_kuiva": -0.001194154534013407,
- "e2_reference": -0.0011941545340134134,
- "e_casscf": -7111.677906911093,
+ "cpu_seconds": 44.537286604,
+ "deleted_virtual_threshold": 0.02301313479810165,
+ "dyall_residual": 4.928340707514252e-16,
+ "e2_kuiva": -0.005536122478057474,
+ "e2_reference": -0.005536122478056729,
+ "e_casscf": -20233.369852249572,
  "eps_inactive_kept": [
-  -0.3793279546484481,
-  -0.3793279546484354
+  -0.5037354064792863,
+  -0.5037354064792594
  ],
  "eps_virtual_kept": [
-  0.3747154348068533,
-  0.374715434806942
+  0.008944606269431919,
+  0.008944606269823357
  ],
- "eri_imaginary_over_real": 0.05376828418218339,
- "frozen_core_threshold": -0.45303900622629023,
- "geometry": "r(H-I) = 1.609 A, experimental r_e (Huber & Herzberg 1979)",
+ "eri_imaginary_over_real": 0.15464189213811516,
+ "frozen_core_threshold": -0.6545557989998987,
+ "geometry": "r(Tl-H) = 1.872 A, experimental r_e (Huber & Herzberg 1979)",
  "hamiltonian": {
   "decoupling": {
    "block_scales": {},
@@ -88,9 +88,27 @@
    "partition": "",
    "source": ""
   },
+  "embedding": {
+   "digest": "",
+   "embedded": false,
+   "label": "",
+   "max_nucleus_distance_bohr": 0.0,
+   "min_nucleus_distance_bohr": 0.0,
+   "model": "none",
+   "n_charges": 0,
+   "net_charge": 0.0,
+   "picture_change": false,
+   "total_abs_charge": 0.0
+  },
   "method": "X2C-1e",
+  "nuclear": {
+   "implementation": "pyscf",
+   "isotopes": "",
+   "model": "point",
+   "parametrization": ""
+  },
   "one_electron": "X2C (approx=1e)",
-  "picture_change_shift": 0.19621069539113023,
+  "picture_change_shift": 2.875759351381703,
   "screening": {
    "backend": "",
    "backend_version": "",
@@ -104,21 +122,21 @@
    "tr_residual": 0.0,
    "tr_residual_rel": 0.0
   },
-  "soc_strength": 4.872207166144204,
-  "tr_residual": 1.1268852517874813e-10,
-  "tr_residual_rel": 7.711256040137059e-14
+  "soc_strength": 35.4158584624263,
+  "tr_residual": 1.8435437294547128e-06,
+  "tr_residual_rel": 5.077717967658782e-10
  },
- "key": "hi",
- "label": "HI",
- "n_deleted": 52,
- "n_frozen": 50,
+ "key": "tlh_sigma",
+ "label": "TlH (sigma/sigma*)",
+ "n_deleted": 102,
+ "n_frozen": 78,
  "n_retained_spinors": 8,
- "nao": 55,
+ "nao": 94,
  "ncas": 2,
  "nelecas": 2,
- "nspinor": 110,
+ "nspinor": 188,
  "schema": 1,
  "screening": "none",
- "wall_seconds": 2.6297523975372314,
+ "wall_seconds": 12.491899251937866,
  "with_soc": true
 }
